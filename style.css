@@ -824,3 +824,70 @@ dialog {border:1px solid var(--hair);background:#fff;border-radius:16px}
   .entry .head {height:60px}.toolbar {padding-bottom:8px}
 }
 @media(max-width:370px){#home {font-size:17px}#home img{width:19px}}
+
+/* A quiet, paper-toned photo studio. */
+@font-face {
+  font-family: ArchiveTitle;
+  src: url('./title-serif.otf') format('opentype');
+  font-weight: 400;
+  font-display: swap;
+}
+:root {
+  --ink: #302a24;
+  --muted: #756a5e;
+  --accent: #725240;
+  --hair: #d9cfc0;
+  --paper: #f5f1e9;
+}
+body { background: var(--paper); }
+header { background: #f8f5ee; }
+.head { height: 94px; }
+#home {
+  font: 400 clamp(21px, 2vw, 29px)/1.3 ArchiveTitle, 'Nanum Myeongjo', serif;
+  letter-spacing: .025em;
+}
+#home img { display: none; }
+.search { background: #eee8de; border: 1px solid #ded4c6; border-radius: 2px; }
+.primary { background: #725240; color: #fffdf8; border-radius: 2px; }
+.primary:hover { background: #513b30; }
+nav button, .secondary { background: transparent; border-color: #d4c8b8; border-radius: 2px; }
+nav button:hover, .secondary:hover { background: #ebe2d5; }
+nav button[aria-pressed="true"] { background: #725240; border-color: #725240; }
+.toolbar { border-color: #d4c8b8; }
+.view { border-radius: 2px; background: #e6ddd0; }
+.caption { font-weight: 600; }
+.photo { padding: 7px 7px 13px; background: #fcfaf5; border: 1px solid #e4dbcf; box-shadow: 0 2px 8px #5443310c; }
+.love { top: 12px; right: 12px; }
+dialog { background: #fbf8f1; border: 1px solid #d4c8b8; border-radius: 3px; }
+.stage { background: #302820; }
+.close, .round { background: #eee7dc; }
+.close:hover, .round:hover { background: #dfd3c3; }
+.drop { background: #f4ede3; border-color: #c8b6a2; color: #725240; border-radius: 2px; }
+form input, form textarea, select, .share { border-color: #d7cabc; border-radius: 2px; background: #fffdf9; }
+.comment-form input, .comment-form textarea { border-radius: 2px; }
+.entry #empty { grid-template-columns: 1.05fr 1fr; border: 1px solid #d8ccbb; background: #faf7f0; border-radius: 2px; box-shadow: 0 12px 40px #4936230d; }
+.entry-photo { background-color: #8a715c; }
+.entry-panel { padding: clamp(32px, 4.5vw, 68px); }
+.archive-title {
+  font: 400 clamp(31px, 3.2vw, 48px)/1.3 ArchiveTitle, 'Nanum Myeongjo', serif;
+  letter-spacing: .035em;
+  white-space: nowrap;
+  margin: 0 0 38px;
+}
+.entry-panel h3 { font-weight: 600; }
+.entry-panel input[type=password] { border-color: #cfc2b2; background: #fffcf7; border-radius: 2px; }
+.entry-panel .secondary { border-color: #cfc2b2; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: #9a7154; }
+@media (max-width: 760px) {
+  .head { height: auto; }
+  #home { font-size: 20px; }
+  .entry #empty { grid-template-columns: 1fr; }
+  .entry-panel { padding: 30px 24px 34px; }
+  .archive-title { font-size: clamp(26px, 7vw, 36px); margin-bottom: 25px; }
+  .photo { padding: 5px 5px 10px; }
+  .love { top: 5px; right: 5px; }
+}
+@media (max-width: 370px) {
+  #home { font-size: 17px; }
+  .archive-title { font-size: 25px; }
+}
