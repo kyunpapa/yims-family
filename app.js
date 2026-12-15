@@ -1,11 +1,11 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js?v=family3";
-import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment } from "./album.js?v=admin1";
+import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=profiles1";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=admin1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=profiles1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -28,13 +28,21 @@ const validDate = (date) =>
   (/^[1-9]\d{3}-\d\d-\d\d$/.test(date) &&
     !isNaN(Date.parse(date)) &&
     new Date(date).toISOString().startsWith(date));
-const favKey = demo ? "demo-hearts" : "family-hearts";
-const likes = new Set(
-  JSON.parse(
-    localStorage.getItem(favKey) ??
-      (demo ? '["sample-2","sample-8","sample-12"]' : "[]"),
-  ),
-);
+// 하트: 예시 모드는 이 브라우저에만(demo-hearts), 실제 모드는 서버 family_likes 에서 불러옵니다.
+const hearts = { mine: new Set(), counts: new Map() };
+if (demo)
+  JSON.parse(localStorage.getItem("demo-hearts") ?? '["sample-2","sample-8","sample-12"]').forEach((id) => hearts.mine.add(id));
+const loved = (p) => hearts.mine.has(p.id);
+const heartCount = (p) => hearts.counts.get(p.id) || 0;
+const heartBadge = (p) => (!demo && heartCount(p) ? '<span class="count">' + heartCount(p) + "</span>" : "");
+// 1~4: 가구, 5: 할머니. 화면에는 할머니를 맨 위에 보여 줍니다.
+const households = ["첫째네", "둘째네", "셋째네", "넷째네", "할머니"];
+const householdOrder = [5, 1, 2, 3, 4];
+const lockedMessage = () =>
+  me.pending
+    ? "‘" + me.pending.name + "’ 프로필 승인을 기다리는 중이에요. 관리자 확인 코드를 넣으면 쓸 수 있어요."
+    : "프로필을 고른 뒤에 쓸 수 있어요.";
+const nameKey = (v) => String(v || "").normalize("NFKC").replace(/[\s\u200B-\u200D\uFEFF]+/g, "").toLowerCase();
 const sorts = ["최신순", "촬영일 최신순", "촬영일 오래된순"];
 const modal = $("#modal"),
   search = $("#search"),
@@ -147,9 +155,10 @@ function masonry() {
       '" aria-label="' +
       esc(p.title) +
       ' 좋아요" aria-pressed="' +
-      likes.has(p.id) +
+      loved(p) +
       '">' +
       icon("heart") +
+      heartBadge(p) +
       "</button>" +
       '<div class="caption"><span>' +
       esc(p.title) +
@@ -177,7 +186,7 @@ function render() {
   const terms = search.value.toLowerCase().trim().split(/\s+/);
   shown = photos
     .filter((p) => {
-      if ((category && category !== p.category) || (liked && !likes.has(p.id)))
+      if ((category && category !== p.category) || (liked && !loved(p)))
         return false;
       if (filters.year && !p.taken?.startsWith(filters.year)) return false;
       if (filters.place && p.place !== filters.place) return false;
@@ -243,22 +252,51 @@ function render() {
       '</p><button class="secondary">' +
       (first ? "사진 올리기" : "전체 사진 보기") +
       "</button>";
-    $("#empty button").onclick = first ? upload : reset;
+    $("#empty button").onclick = first ? () => (canWrite() ? upload() : notify(lockedMessage())) : reset;
   }
 }
-function toggle(p) {
-  if (likes.has(p.id)) likes.delete(p.id);
-  else likes.add(p.id);
-  localStorage.setItem(favKey, JSON.stringify([...likes]));
+function paintHeart(p) {
+  const card = board.querySelector('[data-love="' + shown.indexOf(p) + '"]');
+  if (card) {
+    card.setAttribute("aria-pressed", loved(p));
+    card.innerHTML = icon("heart") + heartBadge(p);
+  }
+  const detailBtn = modal.querySelector(".like-detail");
+  if (detailBtn && shown[detail] === p) {
+    detailBtn.setAttribute("aria-pressed", loved(p));
+    const total = modal.querySelector(".heart-total");
+    if (total) total.textContent = "하트 " + heartCount(p) + "개";
+  }
 }
-board.onclick = (e) => {
+function flip(p, on) {
+  if (on) hearts.mine.add(p.id);
+  else hearts.mine.delete(p.id);
+  if (!demo) hearts.counts.set(p.id, Math.max(0, heartCount(p) + (on ? 1 : -1)));
+}
+async function toggle(p) {
+  if (demo) {
+    flip(p, !loved(p));
+    localStorage.setItem("demo-hearts", JSON.stringify([...hearts.mine]));
+    return paintHeart(p);
+  }
+  if (!canWrite()) return notify(lockedMessage());
+  const on = !loved(p);
+  flip(p, on);
+  paintHeart(p);
+  try {
+    await setLike(p.id, on);
+  } catch {
+    flip(p, !on);
+    paintHeart(p);
+    notify("하트를 저장하지 못했어요");
+  }
+}
+board.onclick = async (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
   if (btn.dataset.open !== undefined) return showPhoto(+btn.dataset.open);
-  const p = shown[+btn.dataset.love];
-  toggle(p);
+  await toggle(shown[+btn.dataset.love]);
   if (liked) render();
-  else btn.setAttribute("aria-pressed", likes.has(p.id));
 };
 function showPhoto(i) {
   detail = (i + shown.length) % shown.length;
@@ -288,9 +326,15 @@ function showPhoto(i) {
       ) +
       "</p><p>" +
       esc(p.people) +
-      "</p></div>" +
+      "</p>" +
+      (demo
+        ? ""
+        : '<p class="byline">올린 사람 · ' +
+          (p.uploaded_by ? esc(profileName(p.uploaded_by) ?? "알 수 없음") : '<span class="none">기록 없음</span>') +
+          ' · <span class="heart-total">하트 ' + heartCount(p) + "개</span></p>") +
+      "</div>" +
       '<div class="row"><button class="round like-detail" aria-label="좋아요" aria-pressed="' +
-      likes.has(p.id) +
+      loved(p) +
       '">' +
       icon("heart") +
       '</button><button id="download" class="round" aria-label="원본 다운로드" title="원본 다운로드">' +
@@ -303,18 +347,24 @@ function showPhoto(i) {
           icon("trash-2") +
           "</button>"
         : "") +
-      '</div></div><section class="comments"><h3>댓글</h3><div class="comment-list" aria-live="polite">댓글을 불러오는 중이에요.</div><form class="comment-form"><label>이름<input name="author" maxlength="30" required autocomplete="name"></label><label>댓글<textarea name="body" maxlength="1000" required rows="3"></textarea></label><button class="primary" type="submit">댓글 남기기</button><p class="comment-error" role="status"></p></form></section>',
+      '</div></div><section class="comments"><h3>댓글</h3><div class="comment-list" aria-live="polite">댓글을 불러오는 중이에요.</div>' + (canWrite() ? '<form class="comment-form"><label>이름<input name="author" maxlength="30" required autocomplete="name"></label><label>댓글<textarea name="body" maxlength="1000" required rows="3"></textarea></label><button class="primary" type="submit">댓글 남기기</button><p class="comment-error" role="status"></p></form>' : '<p class="comment-locked">' + esc(lockedMessage()) + "</p>") + "</section>",
   );
   const section = modal.querySelector(".comments");
   const list = section.querySelector(".comment-list");
   const form = section.querySelector("form");
-  const author = form.elements.author;
-  author.value = localStorage.getItem("family-comment-author") || "";
+  const author = form?.elements.author;
+  if (author && demo) author.value = localStorage.getItem("family-comment-author") || "";
+  else if (author) {
+    // 실제 모드: 이름은 프로필에서 오고 바꿀 수 없습니다.
+    author.value = me.profile.name;
+    author.readOnly = true;
+    author.classList.add("locked");
+  }
   async function refreshComments() {
     try {
       const comments = await getComments(p.id);
       if (!section.isConnected) return;
-      list.innerHTML = comments.length ? comments.map(comment => '<article class="comment"><strong>' + esc(comment.author) + '</strong><time>' + esc(new Date(comment.created_at).toLocaleDateString("ko-KR")) + '</time>' + (admin && comment.id != null ? '<button type="button" class="comment-delete" data-comment="' + esc(comment.id) + '" aria-label="' + esc(comment.author) + '님 댓글 삭제">삭제</button>' : '') + '<p>' + esc(comment.body) + '</p></article>').join("") : '<p>첫 댓글을 남겨보세요.</p>';
+      list.innerHTML = comments.length ? comments.map(comment => '<article class="comment"><strong>' + esc(comment.author) + '</strong><time>' + esc(new Date(comment.created_at).toLocaleDateString("ko-KR")) + '</time>' + (admin && comment.id != null ? '<button type="button" class="comment-delete" data-comment="' + esc(comment.id) + '" aria-label="' + esc(comment.author) + '님 댓글 삭제">삭제</button>' : '') + (!demo && !comment.profile_id ? '<span class="no-profile">프로필 기록 없음</span>' : '') + '<p>' + esc(comment.body) + '</p></article>').join("") : '<p>첫 댓글을 남겨보세요.</p>';
     } catch {
       if (section.isConnected) list.textContent = "댓글을 불러오지 못했어요. 다시 열어 주세요.";
     }
@@ -342,7 +392,7 @@ function showPhoto(i) {
     $("#editPhoto").onclick = () => editPhoto(p);
     $("#deletePhoto").onclick = () => removePhoto(p, list.querySelectorAll(".comment").length);
   }
-  form.onsubmit = async event => {
+  if (form) form.onsubmit = async event => {
     event.preventDefault();
     const name = author.value.trim();
     const body = form.elements.body.value.trim();
@@ -352,7 +402,7 @@ function showPhoto(i) {
     form.querySelector(".comment-error").textContent = "";
     try {
       await saveComment(p.id, name, body);
-      localStorage.setItem("family-comment-author", name);
+      if (demo) localStorage.setItem("family-comment-author", name);
       form.elements.body.value = "";
       await refreshComments();
     } catch {
@@ -390,16 +440,12 @@ function showPhoto(i) {
     $(".prev").onclick = () => showPhoto(detail - 1);
     $(".next").onclick = () => showPhoto(detail + 1);
   }
-  $(".like-detail").onclick = () => {
-    toggle(p);
-    $(".like-detail").setAttribute("aria-pressed", likes.has(p.id));
-    if (liked) {
+  $(".like-detail").onclick = async () => {
+    await toggle(p);
+    if (liked && !loved(p)) {
       modal.close();
       render();
-    } else
-      board
-        .querySelector('[data-love="' + detail + '"]')
-        .setAttribute("aria-pressed", likes.has(p.id));
+    }
   };
 }
 const names = (p) =>
@@ -460,6 +506,9 @@ function share() {
   }
   popup(
     invitationName,
+    (me.profile || me.pending
+      ? '<p class="me-line">지금 프로필 · <b>' + esc((me.profile || me.pending).name) + "</b> (" + households[(me.profile || me.pending).household - 1] + ")" + (me.pending ? " · 승인 대기" : "") + '<button id="switchProfile" type="button">다른 이름으로 바꾸기</button></p>'
+      : "") +
     '<p>사진첩 주소를 복사해 가족에게 보내세요. 처음 열 때 필요한 가족 비밀번호는 따로 알려주세요.</p><input readonly aria-label="초대 링크" class="share"><button class="primary">' +
       icon("copy") +
       "사진첩 주소 복사</button><button id=lockAlbum class=lock-action>이 기기에서 로그아웃</button>" +
@@ -468,6 +517,8 @@ function share() {
         : '<button id="adminEntry" class="lock-action">관리자 로그인</button>'),
   );
   $("#adminEntry").onclick = admin ? adminLogout : adminDialog;
+  const switcher = $("#switchProfile");
+  if (switcher) switcher.onclick = switchProfile;
   const input = $(".share");
   $("#lockAlbum").onclick = lockAlbum;
   input.value = location.origin + location.pathname;
@@ -669,8 +720,10 @@ function adminMenu() {
   popup(
     "관리자 모드",
     '<p>사진을 열면 <b>수정</b>·<b>삭제</b> 버튼이, 댓글 옆에는 <b>삭제</b> 버튼이 보여요. 이 탭을 닫으면 관리자 모드도 꺼집니다.</p>' +
-      '<button class="primary" id="adminOff">관리자 모드 끄기</button>',
+      '<button class="primary" id="adminProfiles">프로필 관리</button>' +
+      '<button class="secondary wide-button" id="adminOff">관리자 모드 끄기</button>',
   );
+  $("#adminProfiles").onclick = () => profileAdmin();
   $("#adminOff").onclick = adminLogout;
 }
 function editPhoto(p) {
@@ -764,8 +817,8 @@ function removePhoto(p, commentCount) {
     try {
       await deletePhoto(p);
       photos = photos.filter((item) => item !== p);
-      likes.delete(p.id);
-      localStorage.setItem(favKey, JSON.stringify([...likes]));
+      hearts.mine.delete(p.id);
+      hearts.counts.delete(p.id);
       if (p.src?.startsWith("blob:")) URL.revokeObjectURL(p.src);
       busy = false;
       modal.close();
@@ -781,9 +834,254 @@ function removePhoto(p, commentCount) {
     }
   };
 }
+// ---------- 개인 프로필 ----------
+// 프로필은 '누가 올렸는지 구분하는 이름표'예요. 열람은 여전히 공용 비밀번호로 정해집니다.
+function entryPanel(inner) {
+  cleanup();
+  document.body.classList.add("entry");
+  document.querySelectorAll(".head>*:not(#home),.toolbar").forEach((el) => (el.hidden = true));
+  $("#pending").hidden = true;
+  board.replaceChildren();
+  empty.hidden = false;
+  empty.innerHTML =
+    '<div class="entry-photo" aria-hidden="true"></div><div class="entry-panel profile-panel">' +
+    '<h1 class="archive-title">임가(任家)의 기록</h1>' + inner + "</div>";
+  return empty.querySelector(".entry-panel");
+}
+function profileChooser(state = { stage: "start" }) {
+  const back = '<button type="button" class="text-button" data-back>← 뒤로</button>';
+  if (state.stage === "start") {
+    const panel = entryPanel(
+      "<h3>누구신가요?</h3><p>사진과 댓글을 누가 남겼는지 알 수 있게 내 이름을 골라 주세요.</p>" +
+        '<div class="choices">' +
+        '<button type="button" class="choice" data-mode="first"><b>처음이에요</b><small>이 폰에서 처음 들어왔어요</small></button>' +
+        '<button type="button" class="choice" data-mode="existing"><b>이미 프로필이 있어요</b><small>다른 폰에서 쓰던 내 이름이 있어요</small></button>' +
+        "</div>",
+    );
+    panel.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => profileChooser({ stage: "household", mode: b.dataset.mode })));
+    return;
+  }
+  if (state.stage === "household") {
+    const panel = entryPanel(
+      "<h3>어느 가족이세요?</h3><p>" + (state.mode === "first" ? "내 이름이 있는 곳을 골라 주세요." : "내 프로필이 있는 곳을 골라 주세요.") + "</p>" +
+        '<div class="households">' + householdOrder.map((n) => '<button type="button" class="choice' + (n === 5 ? " elder" : "") + '" data-h="' + n + '"><b>' + households[n - 1] + "</b></button>").join("") + "</div>" + back,
+    );
+    panel.querySelectorAll("[data-h]").forEach((b) => (b.onclick = () => profileChooser({ ...state, stage: "roster", household: +b.dataset.h })));
+    panel.querySelector("[data-back]").onclick = () => profileChooser();
+    return;
+  }
+  if (state.stage === "roster") {
+    const panel = entryPanel("<h3>" + households[state.household - 1] + "</h3><p>명단을 불러오는 중이에요…</p>");
+    getRoster(state.household)
+      .then((roster) => rosterStage(state, roster))
+      .catch(() => {
+        panel.querySelector("p").textContent = "명단을 불러오지 못했어요.";
+        panel.insertAdjacentHTML("beforeend", back);
+        panel.querySelector("[data-back]").onclick = () => profileChooser({ ...state, stage: "household" });
+      });
+  }
+}
+function rosterMeta(r) {
+  const when = new Date(r.created_at).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
+  const who = r.seeded ? "기본 명단" : r.self_created ? "본인이 추가 · " + when : (r.creator ? r.creator + "님이 추가 · " : "추가 · ") + when;
+  return who + (r.in_use ? " · 다른 기기에서 사용 중" : "");
+}
+function rosterStage(state, roster) {
+  const first = state.mode === "first";
+  const panel = entryPanel(
+    "<h3>" + households[state.household - 1] + " 명단</h3>" +
+      "<p>내 이름을 골라 주세요. " + (first ? "명단에 없을 때만 아래에서 이름을 추가해 주세요." : "이름을 고르면 관리자에게 승인 요청이 가요. 승인 전에는 사진 올리기·댓글·하트가 잠겨요.") + "</p>" +
+      '<ul class="roster">' +
+      (roster.length
+        ? roster.map((r, i) => '<li><button type="button" class="person" data-i="' + i + '"><b>' + esc(r.name) + "</b><small>" + esc(rosterMeta(r)) + "</small></button></li>").join("")
+        : '<li class="empty-roster">아직 이름이 없어요.</li>') +
+      "</ul>" +
+      (first
+        ? '<form class="add-name" hidden><label>내 이름<input name="name" maxlength="20" required autocomplete="off" placeholder="예) 큰이모"></label><div class="error" role="alert"></div><button class="primary">이 이름으로 시작하기</button></form>' +
+          '<button type="button" class="secondary add-toggle">+ 내 이름 추가</button>'
+        : "") +
+      '<label class="remember"><input type="checkbox" name="keep" checked>이 폰에서 내 프로필 기억하기</label>' +
+      '<button type="button" class="text-button" data-back>← 다시 고르기</button>',
+  );
+  const keep = () => panel.querySelector("[name=keep]").checked;
+  panel.querySelector("[data-back]").onclick = () => profileChooser({ ...state, stage: "household" });
+  panel.querySelectorAll(".person").forEach((b) => (b.onclick = () => confirmPerson(state, roster[+b.dataset.i], keep())));
+  if (!first) return;
+  const form = panel.querySelector(".add-name");
+  const toggleBtn = panel.querySelector(".add-toggle");
+  toggleBtn.onclick = () => {
+    form.hidden = false;
+    toggleBtn.hidden = true;
+    form.elements.name.focus();
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const name = form.elements.name.value.trim().replace(/\s+/g, " ");
+    const error = form.querySelector(".error");
+    const same = roster.findIndex((r) => nameKey(r.name) === nameKey(name));
+    if (same >= 0) return duplicate(panel, error, same);
+    const button = form.querySelector(".primary");
+    button.disabled = true;
+    try {
+      await chooseProfile("create", { household: state.household, name }, keep());
+      location.reload();
+    } catch (err) {
+      button.disabled = false;
+      if (err.exists) {
+        // 그사이 누가 같은 이름을 만들었을 수 있으니 명단을 새로 불러옵니다.
+        const fresh = await getRoster(state.household).catch(() => roster);
+        rosterStage(state, fresh);
+        const again = fresh.findIndex((r) => nameKey(r.name) === nameKey(name));
+        return duplicate(empty.querySelector(".entry-panel"), null, again);
+      }
+      error.textContent = err.message;
+    }
+  };
+}
+function duplicate(panel, error, index) {
+  const message = "이미 있어요. 목록에서 골라 주세요.";
+  if (error) error.textContent = message;
+  else notify(message);
+  const target = panel.querySelector('.person[data-i="' + index + '"]');
+  if (!target) return;
+  target.classList.add("highlight");
+  target.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+function confirmPerson(state, person, keep) {
+  const first = state.mode === "first";
+  const needsApproval = !first || person.in_use;
+  const panel = entryPanel(
+    "<h3>‘" + esc(person.name) + "’ 님이 맞나요?</h3>" +
+      "<p>" + households[state.household - 1] + " · " + esc(rosterMeta(person)) + "</p>" +
+      (needsApproval
+        ? '<p class="notice">' + (first ? "이 이름은 이미 다른 기기에서 쓰고 있어요. 본인이 맞으면 " : "") +
+          "관리자에게 승인 요청을 보내요. 승인 코드를 받기 전까지는 사진을 보기만 할 수 있어요.</p>"
+        : "") +
+      '<div class="error" role="alert"></div>' +
+      '<button type="button" class="primary" data-yes>' + (needsApproval ? "승인 요청 보내기" : "네, 저예요") + "</button>" +
+      '<button type="button" class="text-button" data-back>← 다시 고르기</button>',
+  );
+  panel.querySelector("[data-back]").onclick = () => profileChooser({ ...state, stage: "roster" });
+  const yes = panel.querySelector("[data-yes]");
+  yes.onclick = async () => {
+    yes.disabled = true;
+    try {
+      await chooseProfile(first ? "claim" : "request", person, keep);
+      location.reload();
+    } catch (err) {
+      yes.disabled = false;
+      panel.querySelector(".error").textContent = err.message;
+    }
+  };
+}
+function continueScreen() {
+  const panel = entryPanel(
+    "<h3>‘" + esc(me.profile.name) + "’ 님으로 계속할까요?</h3><p>" + households[me.profile.household - 1] + " · 이 폰에 연결된 프로필이에요.</p>" +
+      '<button type="button" class="primary" data-yes>네, 저예요</button>' +
+      '<button type="button" class="secondary wide-button" data-no>다른 사람이에요</button>',
+  );
+  panel.querySelector("[data-yes]").onclick = () => {
+    continueAsMe();
+    me.askContinue = false;
+    load();
+  };
+  panel.querySelector("[data-no]").onclick = switchProfile;
+}
+async function switchProfile() {
+  try {
+    await forgetProfile();
+  } finally {
+    location.reload();
+  }
+}
+function pendingBar() {
+  const bar = $("#pending");
+  bar.hidden = demo || !me.pending;
+  if (bar.hidden) return;
+  bar.innerHTML =
+    "<p><b>‘" + esc(me.pending.name) + "’ 프로필 승인 대기 중</b>관리자에게 이 기기 번호 <span class=\"ticket\">" + esc(me.pending.ticket || "") + "</span>를 알려 주고, 받은 6자리 확인 코드를 넣으면 사진 올리기·댓글·하트를 쓸 수 있어요.</p>" +
+    '<form><input name="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="확인 코드 6자리" aria-label="확인 코드"><button class="primary">확인</button></form>' +
+    '<button type="button" class="text-button" id="pendingSwitch">다른 이름 고르기</button><p class="error" role="alert"></p>';
+  const form = bar.querySelector("form");
+  bar.querySelector("#pendingSwitch").onclick = switchProfile;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await confirmCode(form.elements.code.value.trim());
+      location.reload();
+    } catch (err) {
+      bar.querySelector(".error").textContent = err.message;
+      button.disabled = false;
+      form.elements.code.select();
+    }
+  };
+}
+async function profileAdmin(flash = "") {
+  popup("프로필 관리", '<p class="hint">불러오는 중이에요…</p>');
+  modal.classList.add("wide");
+  let data;
+  try {
+    data = await adminOverview();
+  } catch {
+    modal.querySelector(".hint").textContent = "불러오지 못했어요. 관리자 로그인을 확인해 주세요.";
+    return;
+  }
+  if (!modal.open) return;
+  const time = (v) => new Date(v).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const pending = data.pending.length
+    ? data.pending.map((d) =>
+        '<li class="admin-row"><div><b>' + esc(d.name) + ' <span class="ticket">' + esc(d.ticket) + "</span></b> <small>" + households[d.household - 1] + " · 기기 번호 " + esc(d.ticket) + "</small><small>" +
+        esc(d.label || "기기") + " · " + time(d.requested_at) + " 요청" + (d.code_active ? " · 코드 발급됨(" + time(d.code_expires_at) + "까지)" : "") +
+        '</small></div><div class="row"><button class="primary small" data-approve="' + d.device + '" data-ticket="' + esc(d.ticket) + '" data-name="' + esc(d.name) + '">승인 코드</button>' +
+        '<button class="secondary small" data-reject="' + d.device + '">거절</button></div></li>').join("")
+    : '<li class="admin-empty">승인 대기 중인 기기가 없어요.</li>';
+  const groups = householdOrder.map((n) => {
+    const h = households[n - 1];
+    const people = data.profiles.filter((p) => p.household === n);
+    if (!people.length) return "";
+    return "<h4>" + h + "</h4><ul>" + people.map((p) =>
+      '<li class="admin-row' + (p.active ? "" : " inactive") + '"><div><b>' + esc(p.name) + "</b>" + (p.active ? "" : " <small>비활성</small>") +
+      "<small>" + (p.seeded ? "기본 명단" : "직접 추가 · " + time(p.created_at)) + " · 연결된 기기 " + p.devices.length + "대</small>" +
+      p.devices.map((d) => '<small class="device">' + esc(d.label || "기기") + " · 마지막 접속 " + time(d.last_seen_at) +
+        ' <button class="text-button danger" data-disconnect="' + d.device + '">연결 끊기</button></small>').join("") +
+      '</div><button class="secondary small" data-active="' + p.id + '" data-on="' + !p.active + '">' + (p.active ? "비활성화" : "다시 사용") + "</button></li>").join("") + "</ul>";
+  }).join("");
+  modal.querySelector(".hint").outerHTML =
+    (flash ? '<div class="code-box">' + flash + "</div>" : "") +
+    "<h3>승인 대기</h3><ul>" + pending + "</ul><h3>가족 프로필</h3>" + groups;
+  const act = async (btn, fn, message) => {
+    if (btn.dataset.confirm !== "yes" && btn.dataset.risky) {
+      btn.dataset.confirm = "yes";
+      btn.textContent = "한 번 더 누르면 " + btn.textContent;
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const out = await fn();
+      if (message) notify(message);
+      profileAdmin(typeof out === "string" ? out : "");
+    } catch {
+      btn.disabled = false;
+      notify("처리하지 못했어요. 다시 시도해 주세요.");
+    }
+  };
+  modal.querySelectorAll("[data-approve]").forEach((b) => (b.onclick = () => act(b, async () => {
+    const code = await adminApprove(b.dataset.approve);
+    return '<b>' + code.replace(/(\d{3})(\d{3})/, "$1 $2") + "</b><span>‘" + esc(b.dataset.name) + "’ 님 폰(기기 번호 " + esc(b.dataset.ticket) + ")의 승인 대기 칸에 15분 안에 입력하도록 알려 주세요. 그 기기에서 한 번만 쓸 수 있어요.</span>";
+  })));
+  modal.querySelectorAll("[data-reject]").forEach((b) => { b.dataset.risky = "1"; b.onclick = () => act(b, () => adminReject(b.dataset.reject), "요청을 거절했어요"); });
+  modal.querySelectorAll("[data-disconnect]").forEach((b) => { b.dataset.risky = "1"; b.onclick = () => act(b, () => adminDisconnect(b.dataset.disconnect), "기기 연결을 끊었어요"); });
+  modal.querySelectorAll("[data-active]").forEach((b) => {
+    if (b.dataset.on === "false") b.dataset.risky = "1";
+    b.onclick = () => act(b, () => adminSetActive(b.dataset.active, b.dataset.on === "true"), b.dataset.on === "true" ? "프로필을 다시 켰어요" : "프로필을 비활성화했어요");
+  });
+}
 function attach() {
   $("#home").onclick = reset;
-  $("#upload").onclick = upload;
+  $("#upload").onclick = () => (canWrite() ? upload() : notify(lockedMessage()));
+  pendingBar();
   $("#invite").onclick = share;
   $("#admin").hidden = !admin;
   $("#admin").onclick = adminMenu;
@@ -911,6 +1209,20 @@ async function load() {
     };
     return;
   }
+  if (!demo) {
+    if (me.needsProfile) return profileChooser();
+    if (me.askContinue) return continueScreen();
+    try {
+      Object.assign(hearts, await loadLikes());
+    } catch {
+      notify("하트를 불러오지 못했어요");
+    }
+  }
+  showAlbum();
+}
+function showAlbum() {
+  document.body.classList.remove("entry");
+  document.querySelectorAll(".head>*:not(#home):not(#admin),.toolbar").forEach((el) => (el.hidden = false));
   $("#demo").hidden = !demo;
   attach();
   reset();

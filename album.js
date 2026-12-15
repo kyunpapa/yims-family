@@ -4,6 +4,9 @@ import { invitationToken } from "./invitation.js";
 export const demo = (!url && !publishableKey) || location.hash === "#demo";
 const fragment = invitationToken(location.hash);
 const memoryKey = "yims-family:access";
+// 개인 프로필은 별도 키에 둡니다. 공용 비밀번호 자동 입장(memoryKey)과 섞지 않습니다.
+const profileKey = "yims-family:profile";
+const profileOkKey = "family-profile-ok";
 export const invite = fragment || sessionStorage.getItem("family-invite") || localStorage.getItem(memoryKey);
 export function enterAlbum(token, remember) {
   sessionStorage.setItem("family-invite", token);
@@ -12,13 +15,20 @@ export function enterAlbum(token, remember) {
   location.reload();
 }
 export async function lockAlbum() {
+  const device = readDevice();
   localStorage.removeItem(memoryKey);
+  localStorage.removeItem(profileKey);
+  sessionStorage.removeItem(profileOkKey);
   sessionStorage.removeItem("remember-family");
   sessionStorage.removeItem("family-invite");
-  try { await client?.auth.signOut({scope: "local"}); }
-  finally { location.reload(); }
+  try {
+    if (device && client) await client.rpc("family_forget_device", { secret: device.secret });
+    await client?.auth.signOut({ scope: "local" });
+  } finally {
+    location.reload();
+  }
 }
-window.addEventListener("storage", event => {
+window.addEventListener("storage", (event) => {
   if (event.key === memoryKey && !event.newValue && !demo && invite) lockAlbum();
 });
 if (fragment) {
@@ -27,10 +37,34 @@ if (fragment) {
 }
 let db, bucket, client;
 export let admin = false;
+// { profile } 활성 · { pending } 승인 대기 · { needsProfile } 아직 없음 · { askContinue } 기억 안 함으로 들어온 같은 기기
+export let me = {};
+export const profiles = new Map();
 const unwrap = ({ data, error }) => {
   if (error) throw error;
   return data;
 };
+
+// ---------- 기기 키 ----------
+function readDevice() {
+  try {
+    const value = JSON.parse(localStorage.getItem(profileKey) || "null");
+    return value && /^[a-f0-9]{64}$/.test(value.secret) ? value : null;
+  } catch {
+    return null;
+  }
+}
+function newSecret() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function deviceLabel() {
+  const ua = navigator.userAgent;
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android"
+    : /Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "기기";
+  const app = /KAKAOTALK/i.test(ua) ? "카카오톡" : /SamsungBrowser/.test(ua) ? "삼성 인터넷" : /CriOS|Chrome/.test(ua) ? "Chrome"
+    : /Safari/.test(ua) ? "Safari" : /Firefox/.test(ua) ? "Firefox" : "브라우저";
+  return os + " · " + app;
+}
 
 async function openLocal() {
   const { samples } = await import("./sample.js");
@@ -46,10 +80,20 @@ async function openLocal() {
     all.onsuccess = () => resolve(all.result);
     all.onerror = () => reject(all.error);
   });
+  me = { demo: true };
   return [
     ...items.map((p) => ({ ...p, src: URL.createObjectURL(p.preview) })),
     ...samples,
   ];
+}
+
+async function pageAll(build) {
+  const rows = [];
+  for (let offset = 0; ; offset += 500) {
+    const batch = unwrap(await build().range(offset, offset + 499));
+    rows.push(...batch);
+    if (batch.length < 500) return rows;
+  }
 }
 
 export async function openAlbum() {
@@ -81,22 +125,90 @@ export async function openAlbum() {
   bucket = db.storage.from("family-photos");
   admin = !!session && !session.user.is_anonymous && (await checkAdmin());
   if (admin) cleanupDeletions().catch(() => {});
-  const items = [];
-  for (let offset = 0; ; offset += 500) {
-    const batch = unwrap(
-      await db
-        .from("family_photos")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(offset, offset + 499),
-    );
-    items.push(...batch);
-    if (batch.length < 500) break;
-  }
+  await resumeProfile();
+  const [items, people] = await Promise.all([
+    pageAll(() => db.from("family_photos").select("*").order("created_at", { ascending: false }).order("id")),
+    pageAll(() => db.from("family_profiles").select("id, name, household, active").order("id")),
+  ]);
+  profiles.clear();
+  for (const p of people) profiles.set(p.id, p);
   return items;
 }
 
+// ---------- 프로필 ----------
+async function resumeProfile() {
+  const device = readDevice();
+  if (!device) return (me = { needsProfile: true });
+  const state = unwrap(await db.rpc("family_resume_device", { secret: device.secret }));
+  if (state.device === false) {
+    localStorage.removeItem(profileKey);
+    return (me = { needsProfile: true });
+  }
+  me = { profile: state.profile ?? null, pending: state.pending ?? null };
+  if (me.profile && !device.remember && !sessionStorage.getItem(profileOkKey)) me.askContinue = true;
+}
+export const canWrite = () => !!(me.demo || me.profile);
+export const profileName = (id) => (id ? profiles.get(id)?.name ?? null : null);
+
+export async function getRoster(household) {
+  return unwrap(await db.rpc("family_roster", { target_household: household }));
+}
+
+function remember(secret, keep) {
+  localStorage.setItem(profileKey, JSON.stringify({ secret, remember: keep }));
+  sessionStorage.setItem(profileOkKey, "yes");
+}
+// kind: "create" (새 이름) · "claim" (처음이에요에서 명단 고르기) · "request" (이미 프로필이 있어요)
+export async function chooseProfile(kind, target, keep) {
+  const secret = newSecret();
+  const label = deviceLabel();
+  const call =
+    kind === "create"
+      ? db.rpc("family_create_profile", { target_household: target.household, profile_name: target.name, secret, device_label: label })
+      : db.rpc(kind === "claim" ? "family_claim_profile" : "family_request_profile", { target: target.id, secret, device_label: label });
+  const { data, error } = await call;
+  if (error) {
+    if (/profile_exists/.test(error.message)) throw Object.assign(Error("이미 있어요. 목록에서 골라 주세요."), { exists: true });
+    if (/name_invalid/.test(error.message)) throw Error("이름을 1~20자로 적어 주세요.");
+    throw Error("저장하지 못했어요. 다시 시도해 주세요.");
+  }
+  remember(secret, keep);
+  return data;
+}
+export function continueAsMe() {
+  sessionStorage.setItem(profileOkKey, "yes");
+}
+export async function confirmCode(code) {
+  const device = readDevice();
+  const { data, error } = await db.rpc("family_confirm_device", { secret: device?.secret, code });
+  if (error) throw Error(/code_expired/.test(error.message) ? "코드가 만료됐거나 아직 발급되지 않았어요. 관리자에게 다시 받아 주세요." : "확인하지 못했어요. 다시 시도해 주세요.");
+  if (data.error) throw Error("코드가 맞지 않아요." + (data.left ? " (" + data.left + "번 더 시도할 수 있어요)" : " 관리자에게 새 코드를 받아 주세요."));
+  return data;
+}
+export async function forgetProfile() {
+  const device = readDevice();
+  localStorage.removeItem(profileKey);
+  sessionStorage.removeItem(profileOkKey);
+  if (device) await db.rpc("family_forget_device", { secret: device.secret });
+}
+
+// ---------- 하트 ----------
+export async function loadLikes() {
+  const rows = await pageAll(() => db.from("family_likes").select("photo_id, profile_id").order("photo_id").order("profile_id"));
+  const counts = new Map(), mine = new Set();
+  for (const r of rows) {
+    counts.set(r.photo_id, (counts.get(r.photo_id) || 0) + 1);
+    if (r.profile_id === me.profile?.id) mine.add(r.photo_id);
+  }
+  return { counts, mine };
+}
+export async function setLike(photoId, on) {
+  if (!me.profile) throw Error("profile_required");
+  if (on) unwrap(await db.from("family_likes").insert({ photo_id: photoId, profile_id: me.profile.id }));
+  else unwrap(await db.from("family_likes").delete().eq("photo_id", photoId).eq("profile_id", me.profile.id));
+}
+
+// ---------- 파일·댓글·사진 ----------
 export async function getFile(photo, original = false) {
   if (demo) {
     if (original && photo.original) return photo.original;
@@ -109,7 +221,7 @@ export async function getFile(photo, original = false) {
 
 export async function getComments(photoId) {
   if (demo) return JSON.parse(localStorage.getItem("demo-comments") || "{}")[photoId] || [];
-  return unwrap(await db.from("family_comments").select("id, author, body, created_at").eq("photo_id", photoId).order("created_at").order("id"));
+  return unwrap(await db.from("family_comments").select("id, author, body, created_at, profile_id").eq("photo_id", photoId).order("created_at").order("id"));
 }
 
 export async function saveComment(photoId, author, body) {
@@ -119,7 +231,8 @@ export async function saveComment(photoId, author, body) {
     localStorage.setItem("demo-comments", JSON.stringify(comments));
     return;
   }
-  unwrap(await db.from("family_comments").insert({ photo_id: photoId, author, body }));
+  // 작성자 이름과 profile_id는 서버가 현재 프로필로 다시 채웁니다.
+  unwrap(await db.from("family_comments").insert({ photo_id: photoId, author: me.profile?.name ?? author, body, profile_id: me.profile?.id ?? null }));
 }
 
 export async function savePhoto(meta, file, preview) {
@@ -137,11 +250,14 @@ export async function savePhoto(meta, file, preview) {
     });
     return;
   }
+  // uploaded_by도 서버 트리거가 현재 프로필로 덮어씁니다(남의 id를 넣어도 무시됨).
+  photo.uploaded_by = me.profile?.id ?? null;
   unwrap(await bucket.upload(photo.id + "/original." + photo.ext, file));
   unwrap(await bucket.upload(photo.id + "/preview.jpg", preview));
   unwrap(await db.from("family_photos").insert(photo));
 }
 
+// ---------- 관리자 ----------
 async function checkAdmin() {
   const { data, error } = await db.rpc("family_is_admin");
   return !error && data === true;
@@ -179,7 +295,7 @@ export async function updatePhoto(id, fields) {
   return rows[0];
 }
 
-// DB 함수가 사진과 댓글을 지우고 삭제 목록에 남깁니다. 파일은 그 목록을 보고 정리합니다.
+// DB 함수가 사진과 댓글·하트를 지우고 삭제 목록에 남깁니다. 파일은 그 목록을 보고 정리합니다.
 export async function deletePhoto(photo) {
   unwrap(await db.rpc("family_delete_photo", { target: photo.id }));
   await removeFiles(photo.id, photo.ext).catch(() => {});
@@ -200,3 +316,10 @@ export async function deleteComment(id) {
   const rows = unwrap(await db.from("family_comments").delete().eq("id", id).select("id"));
   if (!rows.length) throw Error("삭제 권한이 없어요.");
 }
+
+export const adminOverview = async () => unwrap(await db.rpc("family_admin_overview"));
+export const adminApprove = async (device) => unwrap(await db.rpc("family_admin_approve", { target_device: device }));
+export const adminReject = async (device) => unwrap(await db.rpc("family_admin_reject", { target_device: device }));
+export const adminDisconnect = async (device) => unwrap(await db.rpc("family_admin_disconnect", { target_device: device }));
+export const adminSetActive = async (profile, enabled) =>
+  unwrap(await db.rpc("family_admin_set_profile_active", { target: profile, enabled }));
