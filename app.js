@@ -346,9 +346,8 @@ function showPhoto(i) {
           .filter(Boolean)
           .join(" · "),
       ) +
-      "</p><p>" +
-      esc(p.people) +
       "</p>" +
+      (p.people ? "<p>" + esc(p.people) + "</p>" : "") +
       (demo
         ? ""
         : '<p class="byline">올린 사람 · ' +
@@ -509,7 +508,7 @@ function filterDialog() {
           .reverse(),
       ) +
       select("place", "장소", photos.map((p) => p.place).sort()) +
-      select("people", "인물", photos.flatMap(names).sort()) +
+      (photos.some((p) => names(p).length) ? select("people", "인물", photos.flatMap(names).sort()) : "") +
       '<div class="row"><button type="button" class="secondary" id="reset">초기화</button><button class="primary">적용하기</button></div></form>',
   );
   $("#reset").onclick = () =>
@@ -608,7 +607,6 @@ function upload() {
       "</select></label>" +
       '<label>촬영일<input name="taken" placeholder="2025 또는 2025-05-08" maxlength="10" inputmode="text"></label></div>' +
       '<label>장소<input name="place" placeholder="어디에서 찍었나요?" maxlength="80"></label>' +
-      '<label>인물<input name="people" placeholder="엄마, 아빠, 지우" maxlength="200"></label>' +
       (demo
         ? "<small>미리보기에서는 이 브라우저에만 저장됩니다.</small>"
         : "<small>원본과 촬영 정보가 초대받은 가족에게 공유됩니다.</small>") +
@@ -693,7 +691,7 @@ function upload() {
             households: groups,
             taken: date,
             place: data.place.trim(),
-            people: data.people.trim(),
+            people: "",
             ratio,
             ext: types[file.type],
           },
