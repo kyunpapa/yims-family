@@ -1,7 +1,7 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js?v=family3";
-import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=households1";
+import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=likes1";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
@@ -29,12 +29,30 @@ const validDate = (date) =>
     !isNaN(Date.parse(date)) &&
     new Date(date).toISOString().startsWith(date));
 // 하트: 예시 모드는 이 브라우저에만(demo-hearts), 실제 모드는 서버 family_likes 에서 불러옵니다.
-const hearts = { mine: new Set(), counts: new Map() };
+const hearts = { mine: new Set(), counts: new Map(), who: new Map() };
 if (demo)
   JSON.parse(localStorage.getItem("demo-hearts") ?? '["sample-2","sample-8","sample-12"]').forEach((id) => hearts.mine.add(id));
 const loved = (p) => hearts.mine.has(p.id);
-const heartCount = (p) => hearts.counts.get(p.id) || 0;
-const heartBadge = (p) => (!demo && heartCount(p) ? '<span class="count">' + heartCount(p) + "</span>" : "");
+// 예시 모드는 이 브라우저의 하트만 있으니 내가 눌렀으면 1개로 셉니다.
+const heartCount = (p) => (demo ? Number(loved(p)) : hearts.counts.get(p.id) || 0);
+// 사진 상세의 '좋아요 N개' (인스타그램처럼 숫자를 누르면 누른 사람이 펼쳐집니다)
+function likesLine(p) {
+  const n = heartCount(p);
+  if (!n) return '<p class="like-empty">가장 먼저 좋아요를 눌러 보세요</p>';
+  if (demo) return '<p class="like-total">좋아요 <b>' + n + "</b>개</p>";
+  const names = (hearts.who.get(p.id) || []).map((id) => profileName(id)).filter(Boolean);
+  return '<button type="button" class="like-total" aria-expanded="false">좋아요 <b>' + n + "</b>개</button>" +
+    '<p class="like-names" hidden>' + esc(names.join(", ")) + "</p>";
+}
+function bindLikes() {
+  const btn = modal.querySelector(".likes .like-total[aria-expanded]");
+  if (!btn) return;
+  btn.onclick = () => {
+    const open = btn.getAttribute("aria-expanded") !== "true";
+    btn.setAttribute("aria-expanded", open);
+    modal.querySelector(".likes .like-names").hidden = !open;
+  };
+}
 // 1~4: 가구, 5: 할머니. 화면에는 할머니를 맨 위에 보여 줍니다.
 const households = ["첫째네", "둘째네", "셋째네", "넷째네", "할머니", "온가족"];
 const householdOrder = [5, 1, 2, 3, 4]; // 프로필 고르기·관리자 목록
@@ -176,7 +194,6 @@ function masonry() {
       loved(p) +
       '">' +
       icon("heart") +
-      heartBadge(p) +
       "</button>" +
       '<div class="caption"><span>' +
       esc(p.title) +
@@ -281,19 +298,29 @@ function paintHeart(p) {
   const card = board.querySelector('[data-love="' + shown.indexOf(p) + '"]');
   if (card) {
     card.setAttribute("aria-pressed", loved(p));
-    card.innerHTML = icon("heart") + heartBadge(p);
+    card.innerHTML = icon("heart");
   }
   const detailBtn = modal.querySelector(".like-detail");
   if (detailBtn && shown[detail] === p) {
     detailBtn.setAttribute("aria-pressed", loved(p));
-    const total = modal.querySelector(".heart-total");
-    if (total) total.textContent = "하트 " + heartCount(p) + "개";
+    const likes = modal.querySelector(".likes");
+    if (likes) {
+      const wasOpen = likes.querySelector(".like-total")?.getAttribute("aria-expanded") === "true";
+      likes.innerHTML = likesLine(p);
+      bindLikes();
+      if (wasOpen) likes.querySelector(".like-total[aria-expanded]")?.click();
+    }
   }
 }
 function flip(p, on) {
   if (on) hearts.mine.add(p.id);
   else hearts.mine.delete(p.id);
-  if (!demo) hearts.counts.set(p.id, Math.max(0, heartCount(p) + (on ? 1 : -1)));
+  if (!demo) {
+    hearts.counts.set(p.id, Math.max(0, heartCount(p) + (on ? 1 : -1)));
+    const list = (hearts.who.get(p.id) || []).filter((id) => id !== me.profile?.id);
+    if (on) list.unshift(me.profile.id);
+    hearts.who.set(p.id, list);
+  }
 }
 async function toggle(p) {
   if (demo) {
@@ -338,23 +365,8 @@ function showPhoto(i) {
       '">' +
       buttons +
       "<!--close--></div>" +
-      '<div class="details"><div><h2>' +
-      esc(p.title) +
-      "</h2><p>" +
-      esc(
-        [dateLabel(p), p.place, categories[p.category], householdLabel(p)]
-          .filter(Boolean)
-          .join(" · "),
-      ) +
-      "</p>" +
-      (p.people ? "<p>" + esc(p.people) + "</p>" : "") +
-      (demo
-        ? ""
-        : '<p class="byline">올린 사람 · ' +
-          (p.uploaded_by ? esc(profileName(p.uploaded_by) ?? "알 수 없음") : '<span class="none">기록 없음</span>') +
-          ' · <span class="heart-total">하트 ' + heartCount(p) + "개</span></p>") +
-      "</div>" +
-      '<div class="row"><button class="round like-detail" aria-label="좋아요" aria-pressed="' +
+      '<div class="details insta">' +
+      '<div class="row actions"><button class="round like-detail" aria-label="좋아요" aria-pressed="' +
       loved(p) +
       '">' +
       icon("heart") +
@@ -368,8 +380,26 @@ function showPhoto(i) {
           icon("trash-2") +
           "</button>"
         : "") +
+      "</div>" +
+      '<div class="likes">' + likesLine(p) + "</div>" +
+      '<div class="info"><h2>' +
+      esc(p.title) +
+      "</h2><p>" +
+      esc(
+        [dateLabel(p), p.place, categories[p.category], householdLabel(p)]
+          .filter(Boolean)
+          .join(" · "),
+      ) +
+      "</p>" +
+      (p.people ? "<p>" + esc(p.people) + "</p>" : "") +
+      (demo
+        ? ""
+        : '<p class="byline">올린 사람 · ' +
+          (p.uploaded_by ? esc(profileName(p.uploaded_by) ?? "알 수 없음") : '<span class="none">기록 없음</span>') +
+          "</p>") +
       '</div></div><section class="comments"><h3>댓글</h3><div class="comment-list" aria-live="polite">댓글을 불러오는 중이에요.</div>' + (canWrite() ? '<form class="comment-form"><label>이름<input name="author" maxlength="30" required autocomplete="name"></label><label>댓글<textarea name="body" maxlength="1000" required rows="3"></textarea></label><button class="primary" type="submit">댓글 남기기</button><p class="comment-error" role="status"></p></form>' : '<p class="comment-locked">' + esc(lockedMessage()) + "</p>") + "</section>",
   );
+  bindLikes();
   const section = modal.querySelector(".comments");
   const list = section.querySelector(".comment-list");
   const form = section.querySelector("form");
@@ -855,6 +885,7 @@ function removePhoto(p, commentCount) {
       photos = photos.filter((item) => item !== p);
       hearts.mine.delete(p.id);
       hearts.counts.delete(p.id);
+      hearts.who.delete(p.id);
       if (p.src?.startsWith("blob:")) URL.revokeObjectURL(p.src);
       busy = false;
       modal.close();

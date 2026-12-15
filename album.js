@@ -195,12 +195,13 @@ export async function forgetProfile() {
 // ---------- 하트 ----------
 export async function loadLikes() {
   const rows = await pageAll(() => db.from("family_likes").select("photo_id, profile_id").order("photo_id").order("profile_id"));
-  const counts = new Map(), mine = new Set();
+  const counts = new Map(), mine = new Set(), who = new Map();
   for (const r of rows) {
     counts.set(r.photo_id, (counts.get(r.photo_id) || 0) + 1);
+    (who.get(r.photo_id) ?? who.set(r.photo_id, []).get(r.photo_id)).push(r.profile_id);
     if (r.profile_id === me.profile?.id) mine.add(r.photo_id);
   }
-  return { counts, mine };
+  return { counts, mine, who };
 }
 export async function setLike(photoId, on) {
   if (!me.profile) throw Error("profile_required");

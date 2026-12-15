@@ -1038,3 +1038,16 @@ select,
 @media (max-width: 760px) {
   header { padding-top: calc(env(safe-area-inset-top, 0px) + 20px); }
 }
+
+/* 사진 상세: 인스타그램처럼 버튼 줄 → 좋아요 수 → 제목·정보 */
+.details.insta { display: grid; gap: 4px; align-items: start; justify-content: stretch; }
+.details.insta .row.actions { justify-content: flex-start; gap: 8px; margin-bottom: 4px; }
+.details.insta .row.actions > * { flex: none; }
+.details.insta #editPhoto { margin-left: auto; }
+.likes { min-height: 22px; }
+.like-total { display: block; gap: 0; font-size: 15px; color: var(--ink); padding: 0; text-align: left; }
+.like-total b { font-weight: 750; }
+button.like-total { cursor: pointer; }
+.like-names { margin: 4px 0 0 !important; font-size: 13.5px; color: var(--muted); }
+.like-empty { margin: 0 !important; font-size: 13.5px; color: var(--muted); }
+.details.insta .info h2 { margin-top: 8px; }
