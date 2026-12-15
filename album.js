@@ -98,6 +98,21 @@ export async function getFile(photo, original = false) {
   return unwrap(await bucket.download(path));
 }
 
+export async function getComments(photoId) {
+  if (demo) return JSON.parse(localStorage.getItem("demo-comments") || "{}")[photoId] || [];
+  return unwrap(await db.from("family_comments").select("author, body, created_at").eq("photo_id", photoId).order("created_at").order("id"));
+}
+
+export async function saveComment(photoId, author, body) {
+  if (demo) {
+    const comments = JSON.parse(localStorage.getItem("demo-comments") || "{}");
+    (comments[photoId] ??= []).push({ author, body, created_at: new Date().toISOString() });
+    localStorage.setItem("demo-comments", JSON.stringify(comments));
+    return;
+  }
+  unwrap(await db.from("family_comments").insert({ photo_id: photoId, author, body }));
+}
+
 export async function savePhoto(meta, file, preview) {
   const photo = {
     ...meta,

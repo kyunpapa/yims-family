@@ -571,6 +571,19 @@ dialog.viewer {
 .details a {
   color: var(--ink);
 }
+.comments { padding: 20px 25px 25px; border-top: 1px solid var(--hair); }
+.comments h3 { margin: 0 0 16px; }
+.comment-list { display: grid; gap: 14px; margin-bottom: 20px; }
+.comment-list > p, .comment time { color: var(--muted); font-size: 13px; }
+.comment { overflow-wrap: anywhere; }
+.comment time { margin-left: 10px; }
+.comment p { white-space: pre-wrap; margin: 5px 0 0; }
+.comment-form { display: grid; gap: 12px; }
+.comment-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.comment-form input, .comment-form textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 8px; font: inherit; }
+.comment-form textarea { resize: vertical; }
+.comment-form button { justify-self: end; }
+.comment-error { color: #a33; font-size: 13px; }
 @media (min-width: 1700px) {
   :root {
     --cols: 6;

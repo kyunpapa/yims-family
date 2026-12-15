@@ -1,7 +1,7 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js?v=family3";
-import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, demo, invite } from "./album.js?v=family3";
+import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, getComments, saveComment, demo, invite } from "./album.js?v=comments1";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
@@ -289,8 +289,40 @@ function showPhoto(i) {
       icon("heart") +
       '</button><button id="download" class="round" aria-label="원본 다운로드" title="원본 다운로드">' +
       icon("download") +
-      "</button></div></div>",
+      '</button></div></div><section class="comments"><h3>댓글</h3><div class="comment-list" aria-live="polite">댓글을 불러오는 중이에요.</div><form class="comment-form"><label>이름<input name="author" maxlength="30" required autocomplete="name"></label><label>댓글<textarea name="body" maxlength="1000" required rows="3"></textarea></label><button class="primary" type="submit">댓글 남기기</button><p class="comment-error" role="status"></p></form></section>',
   );
+  const section = modal.querySelector(".comments");
+  const list = section.querySelector(".comment-list");
+  const form = section.querySelector("form");
+  const author = form.elements.author;
+  author.value = localStorage.getItem("family-comment-author") || "";
+  async function refreshComments() {
+    try {
+      const comments = await getComments(p.id);
+      if (!section.isConnected) return;
+      list.innerHTML = comments.length ? comments.map(comment => '<article class="comment"><strong>' + esc(comment.author) + '</strong><time>' + esc(new Date(comment.created_at).toLocaleDateString("ko-KR")) + '</time><p>' + esc(comment.body) + '</p></article>').join("") : '<p>첫 댓글을 남겨보세요.</p>';
+    } catch {
+      if (section.isConnected) list.textContent = "댓글을 불러오지 못했어요. 다시 열어 주세요.";
+    }
+  }
+  refreshComments();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const name = author.value.trim();
+    const body = form.elements.body.value.trim();
+    if (!name || !body) return;
+    const button = form.querySelector("button");
+    button.disabled = true;
+    form.querySelector(".comment-error").textContent = "";
+    try {
+      await saveComment(p.id, name, body);
+      localStorage.setItem("family-comment-author", name);
+      form.elements.body.value = "";
+      await refreshComments();
+    } catch {
+      form.querySelector(".comment-error").textContent = "댓글을 저장하지 못했어요. 다시 시도해 주세요.";
+    } finally { button.disabled = false; }
+  };
   let objectUrl;
   const img = $(".stage img");
   if (p.src) img.src = p.src;
@@ -622,6 +654,7 @@ function attach() {
   document.onkeydown = (e) => {
     if (e.key === "Escape") sortMenu(false);
     if (!modal.open || !modal.classList.contains("viewer")) return;
+    if (e.target.matches("input, textarea, select")) return;
     if (e.key === "ArrowLeft") showPhoto(detail - 1);
     if (e.key === "ArrowRight") showPhoto(detail + 1);
   };
