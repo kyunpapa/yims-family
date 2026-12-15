@@ -983,3 +983,53 @@ dialog .small, .admin-row .small { min-height: 36px; height: 36px; padding: 0 12
 .chip span { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 1px solid #d7cabc; background: #fffdf9; font-size: 14.5px; font-weight: 550; cursor: pointer; }
 .chip input:checked + span { background: #725240; border-color: #725240; color: #fff; }
 .chip input:focus-visible + span { outline: 2px solid #9a7154; outline-offset: 2px; }
+
+/* ---------------------------------------------------------------
+   부드러운 모서리: 한 곳에서 r값을 정해 전체에 적용합니다.
+   --------------------------------------------------------------- */
+:root {
+  --r-xs: 6px;    /* 작은 표시(기기 번호, 배지) */
+  --r-sm: 10px;   /* 썸네일, 메뉴 항목 */
+  --r-md: 14px;   /* 입력칸, 목록 줄, 안내 상자 */
+  --r-lg: 18px;   /* 사진 카드, 선택 버튼, 업로드 영역 */
+  --r-xl: 24px;   /* 대화상자, 입장 화면 */
+  --r-pill: 999px;
+}
+.search,
+.primary,
+.secondary,
+nav button,
+.chip span,
+.comment-delete { border-radius: var(--r-pill); }
+.photo { border-radius: var(--r-lg); }
+.view { border-radius: calc(var(--r-lg) - 7px); overflow: hidden; }
+dialog { border-radius: var(--r-xl); }
+dialog.viewer { overflow: hidden auto; }
+.entry #empty { border-radius: var(--r-xl); }
+.drop { border-radius: var(--r-lg); }
+form input,
+form textarea,
+select,
+.share,
+.comment-form input,
+.comment-form textarea,
+.entry-panel input[type=password],
+#pending input { border-radius: var(--r-md); }
+.choice,
+.person { border-radius: var(--r-lg); }
+#pending { border-radius: var(--r-lg); }
+.notice,
+.comment-locked,
+.admin-row,
+.code-box { border-radius: var(--r-md); }
+.menu { border-radius: var(--r-md); }
+.menu button { border-radius: var(--r-sm); }
+.thumbs img { border-radius: var(--r-sm); }
+.ticket,
+.no-profile { border-radius: var(--r-xs); }
+.person.highlight { outline-offset: 2px; }
+@media (max-width: 760px) {
+  .photo { border-radius: 14px; }
+  .view { border-radius: 9px; }
+  dialog { border-radius: 20px; }
+}
