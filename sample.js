@@ -51,6 +51,8 @@ export const samples = examples.map(
     ratio,
     src: "./" + n + ".webp",
     ext: "webp",
+    // 예시 사진의 가족 구분도 지어낸 값입니다.
+    household: [1, 2, 1, 3, 5, 4, 5, 2, 1, 3, 5, 5, 2, 5, 4][index],
     created_at: new Date(Date.UTC(2025, 8, 20 - index)).toISOString(),
   }),
 );
