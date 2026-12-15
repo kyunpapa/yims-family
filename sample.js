@@ -53,6 +53,8 @@ export const samples = examples.map(
     ext: "webp",
     // 예시 사진의 가족 구분도 지어낸 값입니다.
     households: [[1], [6], [1], [3], [5], [4], [5, 1], [2], [1], [3], [5], [5, 2], [2], [5], [4]][index],
+    // 여러 장 게시물 예시: 첫 사진(바다)에 바다 사진 두 장을 더 묶어 둡니다.
+    images: (n === 0 ? [[8, 0.84], [10, 0.8]] : []).map(([m, r]) => ({ id: "sample-" + n + "-" + m, src: "./" + m + ".webp", ext: "webp", ratio: r })),
     created_at: new Date(Date.UTC(2025, 8, 20 - index)).toISOString(),
   }),
 );

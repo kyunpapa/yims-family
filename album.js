@@ -67,7 +67,7 @@ function deviceLabel() {
 }
 
 async function openLocal() {
-  const { samples } = await import("./sample.js?v=households1");
+  const { samples } = await import("./sample.js?v=posts1");
   const open = indexedDB.open("im-sample", 1);
   open.onupgradeneeded = () =>
     open.result.createObjectStore("photos", { keyPath: "id" });
@@ -82,7 +82,11 @@ async function openLocal() {
   });
   me = { demo: true };
   return [
-    ...items.map((p) => ({ ...p, src: URL.createObjectURL(p.preview) })),
+    ...items.map((p) => ({
+      ...p,
+      src: URL.createObjectURL(p.preview),
+      images: (p.images || []).map((im) => ({ ...im, src: URL.createObjectURL(im.preview) })),
+    })),
     ...samples,
   ];
 }
@@ -126,12 +130,17 @@ export async function openAlbum() {
   admin = !!session && !session.user.is_anonymous && (await checkAdmin());
   if (admin) cleanupDeletions().catch(() => {});
   await resumeProfile();
-  const [items, people] = await Promise.all([
+  const [items, people, extra] = await Promise.all([
     pageAll(() => db.from("family_photos").select("*").order("created_at", { ascending: false }).order("id")),
     pageAll(() => db.from("family_profiles").select("id, name, household, active").order("id")),
+    pageAll(() => db.from("family_photo_images").select("photo_id, position, image_id, ext, ratio").order("photo_id").order("position")),
   ]);
   profiles.clear();
   for (const p of people) profiles.set(p.id, p);
+  // 한 게시물의 2장째부터: { id, ext, ratio } (파일 경로는 표지와 같은 규칙)
+  const byPost = new Map();
+  for (const im of extra) (byPost.get(im.photo_id) ?? byPost.set(im.photo_id, []).get(im.photo_id)).push({ id: im.image_id, ext: im.ext, ratio: im.ratio });
+  for (const p of items) p.images = byPost.get(p.id) || [];
   return items;
 }
 
@@ -149,6 +158,8 @@ async function resumeProfile() {
 }
 export const canWrite = () => !!(me.demo || me.profile);
 export const profileName = (id) => (id ? profiles.get(id)?.name ?? null : null);
+// 게시물의 사진들: 표지(게시물 자신) + 추가 사진. 각 항목은 id·ext·ratio 를 갖습니다.
+export const imagesOf = (p) => [p, ...(p.images || [])];
 
 export async function getRoster(household) {
   return unwrap(await db.rpc("family_roster", { target_household: household }));
@@ -236,10 +247,16 @@ export async function saveComment(photoId, author, body) {
   unwrap(await db.from("family_comments").insert({ photo_id: photoId, author: me.profile?.name ?? author, body, profile_id: me.profile?.id ?? null }));
 }
 
-export async function savePhoto(meta, file, preview) {
-  const photo = {
+// 여러 장을 한 게시물로 저장합니다. items: [{ file, preview, ratio, ext }] (첫 장이 표지)
+export async function savePost(meta, items, onProgress = () => {}) {
+  if (!items.length || items.length > 20) throw Error("한 번에 1~20장까지 올릴 수 있어요.");
+  const postId = crypto.randomUUID();
+  const images = items.map((it, i) => ({ ...it, id: i === 0 ? postId : crypto.randomUUID() }));
+  const post = {
     ...meta,
-    id: crypto.randomUUID(),
+    id: postId,
+    ratio: images[0].ratio,
+    ext: images[0].ext,
     created_at: new Date().toISOString(),
   };
   if (demo) {
@@ -247,15 +264,27 @@ export async function savePhoto(meta, file, preview) {
       const tx = db.transaction("photos", "readwrite");
       tx.oncomplete = resolve;
       tx.onabort = () => reject(tx.error);
-      tx.objectStore("photos").add({ ...photo, original: file, preview });
+      tx.objectStore("photos").add({
+        ...post,
+        original: images[0].file,
+        preview: images[0].preview,
+        images: images.slice(1).map((im) => ({ id: im.id, ext: im.ext, ratio: im.ratio, original: im.file, preview: im.preview })),
+      });
     });
     return;
   }
-  // uploaded_by도 서버 트리거가 현재 프로필로 덮어씁니다(남의 id를 넣어도 무시됨).
-  photo.uploaded_by = me.profile?.id ?? null;
-  unwrap(await bucket.upload(photo.id + "/original." + photo.ext, file));
-  unwrap(await bucket.upload(photo.id + "/preview.jpg", preview));
-  unwrap(await db.from("family_photos").insert(photo));
+  // 파일을 먼저 모두 올리고, 그다음 게시물과 추가 사진 목록을 저장합니다.
+  for (const [i, im] of images.entries()) {
+    onProgress(i + 1, images.length);
+    unwrap(await bucket.upload(im.id + "/original." + im.ext, im.file));
+    unwrap(await bucket.upload(im.id + "/preview.jpg", im.preview));
+  }
+  // uploaded_by 는 서버 트리거가 현재 프로필로 덮어씁니다(남의 id를 넣어도 무시됨).
+  unwrap(await db.from("family_photos").insert({ ...post, uploaded_by: me.profile?.id ?? null }));
+  if (images.length > 1)
+    unwrap(await db.from("family_photo_images").insert(
+      images.slice(1).map((im, i) => ({ photo_id: postId, position: i + 1, image_id: im.id, ext: im.ext, ratio: im.ratio })),
+    ));
 }
 
 // ---------- 관리자 ----------
@@ -299,7 +328,7 @@ export async function updatePhoto(id, fields) {
 // DB 함수가 사진과 댓글·하트를 지우고 삭제 목록에 남깁니다. 파일은 그 목록을 보고 정리합니다.
 export async function deletePhoto(photo) {
   unwrap(await db.rpc("family_delete_photo", { target: photo.id }));
-  await removeFiles(photo.id, photo.ext).catch(() => {});
+  await cleanupDeletions().catch(() => {});
 }
 
 async function removeFiles(id, ext) {

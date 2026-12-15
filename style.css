@@ -1051,3 +1051,79 @@ button.like-total { cursor: pointer; }
 .like-names { margin: 4px 0 0 !important; font-size: 13.5px; color: var(--muted); }
 .like-empty { margin: 0 !important; font-size: 13.5px; color: var(--muted); }
 .details.insta .info h2 { margin-top: 8px; }
+
+/* 여러 장 게시물: 상세에서 옆으로 넘겨 보기 */
+.carousel {
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.carousel::-webkit-scrollbar { display: none; }
+.slide {
+  flex: 0 0 100%;
+  display: grid;
+  place-items: center;
+  min-height: 230px;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.slide img { max-height: 65dvh; max-width: 100%; display: block; }
+.slide-count {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill, 999px);
+  background: #0008;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+  pointer-events: none;
+}
+.stage .dots {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--r-pill, 999px);
+  background: #0004;
+}
+.stage .dots button {
+  position: static;
+  width: 7px;
+  height: 7px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff8;
+}
+.stage .dots button[aria-current="true"] { background: #fff; transform: scale(1.25); }
+.stage .dots button:hover { background: #fffc; }
+/* 리스트 카드: 여러 장 표시 */
+.multi {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px 3px 6px;
+  border-radius: var(--r-pill, 999px);
+  background: #0007;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.multi .icon { width: 14px; height: 14px; }
+.drop small { display: block; }
+@media (max-width: 760px) {
+  .multi { top: 10px; left: 10px; }
+}

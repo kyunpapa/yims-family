@@ -1,7 +1,7 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js?v=family3";
-import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=likes1";
+import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=posts1";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
@@ -84,6 +84,8 @@ const modal = $("#modal"),
   search = $("#search"),
   board = $("#board"),
   empty = $("#empty");
+let slideTo = () => false,
+  slideAt = () => 0;
 let photos = [],
   shown = [],
   category = 0,
@@ -186,6 +188,9 @@ function masonry() {
         ? 'loading="lazy" src="' + esc(p.src) + '"'
         : 'data-id="' + esc(p.id) + '"') +
       "></button>" +
+      (p.images?.length
+        ? '<span class="multi" aria-label="사진 ' + (p.images.length + 1) + '장">' + icon("images") + (p.images.length + 1) + "</span>"
+        : "") +
       '<button class="love" data-love="' +
       i +
       '" aria-label="' +
@@ -350,6 +355,8 @@ board.onclick = async (e) => {
 function showPhoto(i) {
   detail = (i + shown.length) % shown.length;
   const p = shown[detail];
+  const imgs = imagesOf(p);
+  const many = imgs.length > 1;
   const buttons =
     shown.length > 1
       ? '<button class="round prev" aria-label="이전 사진">' +
@@ -360,9 +367,13 @@ function showPhoto(i) {
       : "";
   popup(
     "",
-    '<div class="stage"><img alt="' +
-      esc(p.title) +
-      '">' +
+    '<div class="stage"><div class="carousel" aria-label="사진 ' + imgs.length + '장">' +
+      imgs.map((_, i) => '<div class="slide"><img alt="' + esc(p.title) + (many ? " " + (i + 1) + "번째 사진" : "") + '"></div>').join("") +
+      "</div>" +
+      (many
+        ? '<div class="slide-count" aria-live="polite">1 / ' + imgs.length + "</div>" +
+          '<div class="dots">' + imgs.map((_, i) => '<button type="button" data-dot="' + i + '" aria-label="' + (i + 1) + '번째 사진" aria-current="' + (i === 0) + '"></button>').join("") + "</div>"
+        : "") +
       buttons +
       "<!--close--></div>" +
       '<div class="details insta">' +
@@ -460,36 +471,79 @@ function showPhoto(i) {
       form.querySelector(".comment-error").textContent = "댓글을 저장하지 못했어요. 다시 시도해 주세요.";
     } finally { button.disabled = false; }
   };
-  let objectUrl;
-  const img = $(".stage img");
-  if (p.src) img.src = p.src;
-  const original = getFile(p, true)
-    .then((blob) => {
-      if (!img.isConnected) return;
-      objectUrl = URL.createObjectURL(blob);
-      img.src = objectUrl;
-      return objectUrl;
-    })
-    .catch(() => {
-      if (img.isConnected) img.alt = "원본을 불러오지 못했습니다";
-    });
+  // 사진 넘겨 보기: 미리보기를 먼저 보이고, 지금 보는 장의 원본을 불러옵니다.
+  const carousel = modal.querySelector(".carousel");
+  const slides = [...carousel.querySelectorAll("img")];
+  const made = [];
+  const originals = new Map();
+  for (const [n, im] of imgs.entries()) {
+    const el = slides[n];
+    if (im.src) el.src = im.src;
+    else {
+      im.loading ??= getFile(im).then((blob) => (im.src = URL.createObjectURL(blob)));
+      im.loading.then((src) => { if (el.isConnected && !el.dataset.full) el.src = src; }).catch(() => { im.loading = null; });
+    }
+  }
+  function original(n) {
+    if (!originals.has(n))
+      originals.set(n, getFile(imgs[n], true)
+        .then((blob) => {
+          const url = URL.createObjectURL(blob);
+          made.push(url);
+          if (slides[n].isConnected) { slides[n].src = url; slides[n].dataset.full = "1"; }
+          return url;
+        })
+        .catch(() => { if (slides[n].isConnected) slides[n].alt = "원본을 불러오지 못했습니다"; originals.delete(n); }));
+    return originals.get(n);
+  }
+  let current = 0, settle;
+  function show(n) {
+    if (!carousel.isConnected || !Number.isInteger(n) || n < 0 || n >= imgs.length) return;
+    current = n;
+    original(n);
+    if (!many) return;
+    modal.querySelector(".slide-count").textContent = n + 1 + " / " + imgs.length;
+    modal.querySelectorAll("[data-dot]").forEach((d) => d.setAttribute("aria-current", Number(d.dataset.dot) === n));
+  }
+  slideTo = (n) => {
+    if (n < 0 || n >= imgs.length) return false;
+    carousel.scrollTo({ left: n * carousel.clientWidth, behavior: "smooth" });
+    show(n);
+    return true;
+  };
+  carousel.addEventListener("scroll", () => {
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      if (!carousel.isConnected || !carousel.clientWidth) return;
+      const n = Math.min(imgs.length - 1, Math.max(0, Math.round(carousel.scrollLeft / carousel.clientWidth)));
+      if (n !== current) show(n);
+    }, 60);
+  });
+  modal.querySelectorAll("[data-dot]").forEach((d) => (d.onclick = () => slideTo(Number(d.dataset.dot))));
+  slideAt = () => current;
+  show(0);
   $("#download").onclick = async () => {
-    const href = await original;
+    const n = current;
+    const href = await original(n);
     if (!href) {
       $("#download").textContent = "오류";
       return;
     }
     const a = document.createElement("a");
     a.href = href;
-    a.download = p.title + "." + p.ext;
+    a.download = p.title + (many ? "-" + (n + 1) : "") + "." + imgs[n].ext;
     a.click();
   };
   cleanup = () => {
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    clearTimeout(settle);
+    made.forEach((u) => URL.revokeObjectURL(u));
+    slideTo = () => false;
+    slideAt = () => 0;
   };
   if (buttons) {
-    $(".prev").onclick = () => showPhoto(detail - 1);
-    $(".next").onclick = () => showPhoto(detail + 1);
+    // 화살표: 이 게시물의 사진을 먼저 넘기고, 끝에 닿으면 이전·다음 게시물로
+    $(".prev").onclick = () => slideTo(slideAt() - 1) || showPhoto(detail - 1);
+    $(".next").onclick = () => slideTo(slideAt() + 1) || showPhoto(detail + 1);
   }
   $(".like-detail").onclick = async () => {
     await toggle(p);
@@ -659,6 +713,10 @@ function upload() {
       error.textContent = "20MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.";
       return;
     }
+    if (list.length > 20) {
+      error.textContent = "한 게시물에는 20장까지 올릴 수 있어요.";
+      return;
+    }
     cleanup();
     files = [...list];
     urls = files.slice(0, 5).map((f) => URL.createObjectURL(f));
@@ -666,9 +724,8 @@ function upload() {
       '<span class="thumbs">' +
       urls.map((u) => '<img alt="" src="' + u + '">').join("") +
       "</span>" +
-      files.length +
-      "장 선택됨 · 다시 선택";
-    save.textContent = files.length + "장 올리기";
+      (files.length > 1 ? files.length + "장을 한 게시물로 올려요 · 다시 선택<small>왼쪽부터 순서대로, 첫 장이 표지예요</small>" : "1장 선택됨 · 다시 선택");
+    save.textContent = files.length > 1 ? files.length + "장 올리기" : "올리기";
     error.textContent = "";
   }
   exclusiveAll(modal.querySelector("form"));
@@ -705,39 +762,33 @@ function upload() {
     controls.forEach((el) => (el.disabled = true));
     const count = files.length;
     try {
-      while (files.length) {
-        const file = files[0];
-        save.textContent =
-          count - files.length + 1 + " / " + count + "장 저장 중…";
+      const items = [];
+      for (const [n, file] of files.entries()) {
+        save.textContent = "사진 준비 중 " + (n + 1) + " / " + count;
         const { preview, ratio } = await prepare(file);
-        const title =
-          data.title.trim() ||
-          file.name.replace(/\.[^.]+$/, "").slice(0, 80) ||
-          "우리 가족";
-        await savePhoto(
-          {
-            title,
-            category: Number(data.category),
-            households: groups,
-            taken: date,
-            place: data.place.trim(),
-            people: "",
-            ratio,
-            ext: types[file.type],
-          },
-          file,
-          preview,
-        );
-        files.shift();
+        items.push({ file, preview, ratio, ext: types[file.type] });
       }
+      const title =
+        data.title.trim() ||
+        files[0].name.replace(/\.[^.]+$/, "").slice(0, 80) ||
+        "우리 가족";
+      await savePost(
+        {
+          title,
+          category: Number(data.category),
+          households: groups,
+          taken: date,
+          place: data.place.trim(),
+          people: "",
+        },
+        items,
+        (n, total) => (save.textContent = "올리는 중 " + n + " / " + total),
+      );
+      files = [];
       modal.close();
       await load();
-      notify(count + "장을 저장했어요");
+      notify(count > 1 ? count + "장을 한 게시물로 올렸어요" : "사진을 올렸어요");
     } catch {
-      if (files.length < count) {
-        drop.textContent = files.length + "장 남음 · 다시 선택";
-        await load();
-      }
       error.textContent =
         "저장하지 못했어요. 사진 형식이나 저장 공간, 연결 상태를 확인해 주세요.";
       save.textContent = "다시 시도";
@@ -1202,8 +1253,8 @@ function attach() {
     if (e.key === "Escape") sortMenu(false);
     if (!modal.open || !modal.classList.contains("viewer")) return;
     if (e.target.matches("input, textarea, select")) return;
-    if (e.key === "ArrowLeft") showPhoto(detail - 1);
-    if (e.key === "ArrowRight") showPhoto(detail + 1);
+    if (e.key === "ArrowLeft" && !slideTo(slideAt() - 1)) showPhoto(detail - 1);
+    if (e.key === "ArrowRight" && !slideTo(slideAt() + 1)) showPhoto(detail + 1);
   };
   window.onresize = () => {
     if (cols !== Number(getComputedStyle(board).getPropertyValue("--cols")))
