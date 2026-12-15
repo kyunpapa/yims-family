@@ -639,6 +639,7 @@ async function load() {
     error = true;
   }
   document.body.classList.remove("loading");
+  document.body.classList.toggle("entry", !photos);
   if (!photos) {
     document
       .querySelectorAll(".head>*:not(#home),.toolbar")
@@ -646,17 +647,17 @@ async function load() {
     board.replaceChildren();
     empty.hidden = false;
     empty.innerHTML =
-      icon("lock-keyhole") +
-      '<div class="invite-name" lang="en">' + esc(invitationName) + "</div>" +
+      '<div class="entry-photo" aria-hidden="true"></div><div class="entry-panel">' +
+      '<h1 class="archive-title">임가(任家)의 기록</h1>' +
       "<h3>" +
-      (error ? "사진첩에 연결하지 못했어요" : "가족 비밀번호를 입력해 주세요") +
+      (error ? "사진첩에 연결하지 못했어요" : "가족 비밀번호") +
       "</h3><p>" +
       (error
         ? "잠시 후 다시 시도해 주세요."
-        : "가족에게 받은 비밀번호로 사진첩을 열 수 있어요.") +
+        : "가족에게 받은 여섯 자리 비밀번호를 입력해 주세요.") +
       '</p><button class="secondary">' +
       (error ? "다시 시도" : "예시 사진 둘러보기") +
-      "</button>";
+      "</button></div>";
     if (!error) {
       const form = document.createElement("form");
       form.className = "join";
@@ -686,10 +687,10 @@ async function load() {
         }
         submit.disabled = false;
       };
-      empty.insertBefore(form, empty.querySelector(".secondary"));
+      empty.querySelector(".secondary").before(form);
       if (invite) empty.querySelector("p").textContent = "비밀번호가 틀렸거나 변경됐어요. 여러 번 실패하면 10분 후 다시 시도해 주세요.";
     }
-    $("#empty > button").onclick = () => {
+    $("#empty .entry-panel > button").onclick = () => {
       if (!error) location.hash = "demo";
       location.reload();
     };
