@@ -1,6 +1,7 @@
-import { invitationName, invitationHash, invitationToken } from "./invitation.js";
+import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
-import { openAlbum, savePhoto, getFile, demo, invite } from "./album.js";
+import { unlock } from "./unlock.js";
+import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, demo, invite } from "./album.js";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
@@ -391,18 +392,19 @@ function share() {
   }
   popup(
     invitationName,
-    '<p>이 링크를 가진 사람은 누구나 사진을 보고 원본을 내려받거나 사진을 올릴 수 있어요. 가족에게만 전달해 주세요.</p><input readonly aria-label="초대 링크" class="share"><button class="primary">' +
+    '<p>사진첩 주소를 복사해 가족에게 보내세요. 처음 열 때 필요한 가족 비밀번호는 따로 알려주세요.</p><input readonly aria-label="초대 링크" class="share"><button class="primary">' +
       icon("copy") +
-      "초대 링크 복사</button>",
+      "사진첩 주소 복사</button><button id=lockAlbum class=lock-action>이 기기에서 로그아웃</button>",
   );
   const input = $(".share");
-  input.value = location.origin + location.pathname + invitationHash(invite);
+  $("#lockAlbum").onclick = lockAlbum;
+  input.value = location.origin + location.pathname;
   input.onclick = () => input.select();
   $("dialog .primary").onclick = async () => {
     try {
       await navigator.clipboard.writeText(input.value);
       modal.close();
-      notify("초대 링크를 복사했어요");
+      notify("사진첩 주소를 복사했어요");
     } catch {
       input.select();
       $("dialog .primary").textContent = "선택된 링크를 복사해 주세요";
@@ -647,29 +649,42 @@ async function load() {
       icon("lock-keyhole") +
       '<div class="invite-name" lang="en">' + esc(invitationName) + "</div>" +
       "<h3>" +
-      (error ? "사진첩에 연결하지 못했어요" : "가족 초대 링크가 필요해요") +
+      (error ? "사진첩에 연결하지 못했어요" : "가족 비밀번호를 입력해 주세요") +
       "</h3><p>" +
       (error
         ? "잠시 후 다시 시도해 주세요."
-        : "가족에게 받은 초대 링크로 사진첩을 열어 주세요.") +
+        : "가족에게 받은 비밀번호로 사진첩을 열 수 있어요.") +
       '</p><button class="secondary">' +
       (error ? "다시 시도" : "예시 사진 둘러보기") +
       "</button>";
     if (!error) {
       const form = document.createElement("form");
       form.className = "join";
-      form.innerHTML = '<input type="password" required autocomplete="off" placeholder="초대 링크 붙여넣기" aria-label="가족 초대 링크"><button class="primary">사진첩 열기</button>';
+      form.innerHTML = `
+        <input type="password" required autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="가족 비밀번호" aria-label="가족 비밀번호">
+        <label class="remember"><input type="checkbox" checked>이 브라우저에서 자동 입장</label>
+        <div class="error" role="alert"></div>
+        <button class="primary">사진첩 열기</button>`;
       const input = form.querySelector("input");
-      input.oninput = () => input.setCustomValidity("");
-      form.onsubmit = (event) => {
+      const submit = form.querySelector("button");
+      const message = form.querySelector(".error");
+      input.oninput = () => { message.textContent = ""; };
+      form.onsubmit = async (event) => {
         event.preventDefault();
-        const key = invitationToken(input.value.trim());
-        if (!key) {
-          input.setCustomValidity("가족 초대 링크 전체를 붙여넣어 주세요.");
-          input.reportValidity();
-          return;
+        if (submit.disabled) return;
+        submit.disabled = true;
+        try {
+          const key = invitationToken(input.value.trim()) || await unlock(input.value);
+          if (key) {
+            enterAlbum(key, form.querySelector("[type=checkbox]").checked);
+            return;
+          }
+          message.textContent = "비밀번호가 맞지 않아요. 다시 입력해 주세요.";
+          input.select();
+        } catch {
+          message.textContent = "저장 설정을 확인하고 다시 시도해 주세요.";
         }
-        location.hash = invitationHash(key);
+        submit.disabled = false;
       };
       empty.insertBefore(form, empty.querySelector(".secondary"));
       if (invite) empty.querySelector("p").textContent = "초대 링크가 올바르지 않거나 만료됐어요. 새 링크를 확인해 주세요.";

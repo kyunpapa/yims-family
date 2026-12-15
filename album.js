@@ -3,7 +3,24 @@ import { invitationToken } from "./invitation.js";
 
 export const demo = (!url && !publishableKey) || location.hash === "#demo";
 const fragment = invitationToken(location.hash);
-export const invite = fragment || sessionStorage.getItem("family-invite");
+const memoryKey = "yims-family:access";
+export const invite = fragment || sessionStorage.getItem("family-invite") || localStorage.getItem(memoryKey);
+export function enterAlbum(token, remember) {
+  sessionStorage.setItem("family-invite", token);
+  if (remember) sessionStorage.setItem("remember-family", "yes");
+  else sessionStorage.removeItem("remember-family");
+  location.reload();
+}
+export async function lockAlbum() {
+  localStorage.removeItem(memoryKey);
+  sessionStorage.removeItem("remember-family");
+  sessionStorage.removeItem("family-invite");
+  try { await client?.auth.signOut({scope: "local"}); }
+  finally { location.reload(); }
+}
+window.addEventListener("storage", event => {
+  if (event.key === memoryKey && !event.newValue && !demo && invite) lockAlbum();
+});
 if (fragment) {
   history.replaceState(null, "", location.pathname);
   sessionStorage.setItem("family-invite", fragment);
@@ -44,10 +61,16 @@ export async function openAlbum() {
   if (!unwrap(await db.auth.getSession()).session)
     unwrap(await db.auth.signInAnonymously());
   if (!unwrap(await db.rpc("join_family", { invitation: invite }))) {
+    if (localStorage.getItem(memoryKey) === invite) localStorage.removeItem(memoryKey);
     sessionStorage.removeItem("family-invite");
+    sessionStorage.removeItem("remember-family");
     return null;
   }
   sessionStorage.setItem("family-invite", invite);
+  if (fragment || sessionStorage.getItem("remember-family") === "yes") {
+    localStorage.setItem(memoryKey, invite);
+    sessionStorage.removeItem("remember-family");
+  }
   bucket = db.storage.from("family-photos");
   const items = [];
   for (let offset = 0; ; offset += 500) {
