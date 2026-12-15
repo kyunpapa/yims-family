@@ -973,3 +973,13 @@ dialog .small, .admin-row .small { min-height: 36px; height: 36px; padding: 0 12
 #pending input::placeholder { letter-spacing: 0; }
 .ticket { display: inline-block; font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: .08em; padding: 0 6px; border: 1px solid #d8b98a; background: #fff; color: #6b4a1d; border-radius: 2px; }
 .households .elder { grid-column: 1 / -1; }
+/* 사진 가족 구분 (복수 선택) */
+.group-picker { border: 0; padding: 0; margin: 0 0 15px; min-width: 0; }
+.group-picker legend { font-size: 14px; font-weight: 650; padding: 0; margin-bottom: 8px; }
+.group-picker legend small { font-weight: 450; margin-left: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.chip { margin: 0 !important; position: relative; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip span { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 1px solid #d7cabc; background: #fffdf9; font-size: 14.5px; font-weight: 550; cursor: pointer; }
+.chip input:checked + span { background: #725240; border-color: #725240; color: #fff; }
+.chip input:focus-visible + span { outline: 2px solid #9a7154; outline-offset: 2px; }

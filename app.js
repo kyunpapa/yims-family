@@ -1,11 +1,11 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js?v=family3";
-import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=household1";
+import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=households1";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=household1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=households1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -36,15 +36,26 @@ const loved = (p) => hearts.mine.has(p.id);
 const heartCount = (p) => hearts.counts.get(p.id) || 0;
 const heartBadge = (p) => (!demo && heartCount(p) ? '<span class="count">' + heartCount(p) + "</span>" : "");
 // 1~4: 가구, 5: 할머니. 화면에는 할머니를 맨 위에 보여 줍니다.
-const households = ["첫째네", "둘째네", "셋째네", "넷째네", "할머니"];
-const householdOrder = [5, 1, 2, 3, 4];
+const households = ["첫째네", "둘째네", "셋째네", "넷째네", "할머니", "온가족"];
+const householdOrder = [5, 1, 2, 3, 4]; // 프로필 고르기·관리자 목록
+const photoGroupOrder = [6, 5, 1, 2, 3, 4]; // 사진의 가족 구분(온가족은 사진에만)
 // 사진의 '가족' 구분(올린 사람의 프로필 가구와는 별개로, 사진마다 고릅니다)
-const householdLabel = (p) => (p.household ? households[p.household - 1] : "");
-const householdSelect = (selected, withNone) =>
-  '<label>가족<select name="household">' +
-  (withNone ? '<option value="">구분 없음</option>' : "") +
-  householdOrder.map((n) => '<option value="' + n + '"' + (selected === n ? " selected" : "") + ">" + households[n - 1] + "</option>").join("") +
-  "</select></label>";
+const groupsOf = (p) => (Array.isArray(p.households) ? p.households : []);
+const householdLabel = (p) => photoGroupOrder.filter((n) => groupsOf(p).includes(n)).map((n) => households[n - 1]).join(", ");
+// 사진의 가족 구분은 여러 개 고를 수 있어요. 온가족은 다른 구분과 같이 고르지 않습니다.
+const householdPicker = (selected) =>
+  '<fieldset class="group-picker"><legend>가족 <small>여러 개 고를 수 있어요</small></legend><div class="chips">' +
+  photoGroupOrder.map((n) => '<label class="chip"><input type="checkbox" name="households" value="' + n + '"' + (selected.includes(n) ? " checked" : "") + "><span>" + households[n - 1] + "</span></label>").join("") +
+  "</div></fieldset>";
+const pickedGroups = (form) => [...form.querySelectorAll("[name=households]:checked")].map((el) => Number(el.value));
+function exclusiveAll(form) {
+  const boxes = [...form.querySelectorAll("[name=households]")];
+  for (const box of boxes)
+    box.addEventListener("change", () => {
+      if (!box.checked) return;
+      for (const other of boxes) if (other !== box && (box.value === "6" || other.value === "6")) other.checked = false;
+    });
+}
 const lockedMessage = () =>
   me.pending
     ? "‘" + me.pending.name + "’ 프로필 승인을 기다리는 중이에요. 관리자 확인 코드를 넣으면 쓸 수 있어요."
@@ -198,7 +209,7 @@ function render() {
       if (filters.year && !p.taken?.startsWith(filters.year)) return false;
       if (filters.place && p.place !== filters.place) return false;
       if (filters.people && !names(p).includes(filters.people)) return false;
-      if (filters.household === "none" ? p.household : filters.household && p.household !== Number(filters.household)) return false;
+      if (filters.household === "none" ? groupsOf(p).length : filters.household && !groupsOf(p).includes(Number(filters.household))) return false;
       const text = [
         p.title,
         p.taken,
@@ -486,8 +497,8 @@ function filterDialog() {
     "상세 필터",
     "<form>" +
       '<label>가족<select name="household"><option value="">전체</option>' +
-      householdOrder.map((n) => '<option value="' + n + '"' + (filters.household === String(n) ? " selected" : "") + ">" + households[n - 1] + "</option>").join("") +
-      (photos.some((p) => !p.household) ? '<option value="none"' + (filters.household === "none" ? " selected" : "") + ">구분 없음</option>" : "") +
+      photoGroupOrder.map((n) => '<option value="' + n + '"' + (filters.household === String(n) ? " selected" : "") + ">" + households[n - 1] + "</option>").join("") +
+      (photos.some((p) => !groupsOf(p).length) ? '<option value="none"' + (filters.household === "none" ? " selected" : "") + ">구분 없음</option>" : "") +
       "</select></label>" +
       select(
         "year",
@@ -579,8 +590,8 @@ function upload() {
       icon("image-plus") +
       "사진 선택 또는 끌어놓기<small>JPG, PNG, WebP · 한 장당 20MB 이하</small></button>" +
       '<label>제목<input name="title" maxlength="80" placeholder="예) 제주에서 보낸 여름"></label>' +
-      '<div class="row">' + householdSelect(me.profile?.household || Number(filters.household) || 1, false) +
-      '<label>분류<select name="category">' +
+      householdPicker([me.profile?.household || Number(filters.household)].filter(Boolean)) +
+      '<div class="row"><label>분류<select name="category">' +
       categories
         .slice(1)
         .map(
@@ -594,9 +605,9 @@ function upload() {
             "</option>",
         )
         .join("") +
-      "</select></label></div>" +
-      '<div class="row"><label>촬영일<input name="taken" placeholder="2025 또는 2025-05-08" maxlength="10" inputmode="text"></label>' +
-      '<label>장소<input name="place" placeholder="어디에서 찍었나요?" maxlength="80"></label></div>' +
+      "</select></label>" +
+      '<label>촬영일<input name="taken" placeholder="2025 또는 2025-05-08" maxlength="10" inputmode="text"></label></div>' +
+      '<label>장소<input name="place" placeholder="어디에서 찍었나요?" maxlength="80"></label>' +
       '<label>인물<input name="people" placeholder="엄마, 아빠, 지우" maxlength="200"></label>' +
       (demo
         ? "<small>미리보기에서는 이 브라우저에만 저장됩니다.</small>"
@@ -632,6 +643,7 @@ function upload() {
     save.textContent = files.length + "장 올리기";
     error.textContent = "";
   }
+  exclusiveAll(modal.querySelector("form"));
   drop.onclick = () => fileInput.click();
   fileInput.onchange = () => choose(fileInput.files);
   drop.ondragover = (e) => e.preventDefault();
@@ -644,9 +656,14 @@ function upload() {
     if (busy) return;
     const form = e.target;
     const data = Object.fromEntries(new FormData(form));
+    const groups = pickedGroups(form);
     const date = data.taken.trim();
     if (!files.length) {
       error.textContent = "먼저 사진을 선택해 주세요.";
+      return;
+    }
+    if (!groups.length) {
+      error.textContent = "가족을 하나 이상 골라 주세요.";
       return;
     }
     if (!validDate(date)) {
@@ -673,7 +690,7 @@ function upload() {
           {
             title,
             category: Number(data.category),
-            household: Number(data.household) || null,
+            households: groups,
             taken: date,
             place: data.place.trim(),
             people: data.people.trim(),
@@ -749,7 +766,8 @@ function editPhoto(p) {
     '<form><label>제목<input name="title" maxlength="80" required value="' +
       esc(p.title) +
       '"></label>' +
-      '<div class="row">' + householdSelect(p.household, true) + '<label>분류<select name="category">' +
+      householdPicker(groupsOf(p)) +
+      '<div class="row"><label>분류<select name="category">' +
       categories
         .slice(1)
         .map(
@@ -763,13 +781,13 @@ function editPhoto(p) {
             "</option>",
         )
         .join("") +
-      "</select></label></div>" +
-      '<div class="row"><label>촬영일<input name="taken" placeholder="2025 또는 2025-05-08" maxlength="10" value="' +
+      "</select></label>" +
+      '<label>촬영일<input name="taken" placeholder="2025 또는 2025-05-08" maxlength="10" value="' +
       esc(p.taken) +
-      '"></label>' +
+      '"></label></div>' +
       '<label>장소<input name="place" maxlength="80" value="' +
       esc(p.place) +
-      '"></label></div>' +
+      '"></label>' +
       '<label>인물<input name="people" maxlength="200" placeholder="엄마, 아빠, 지우" value="' +
       esc(p.people) +
       '"></label>' +
@@ -778,14 +796,16 @@ function editPhoto(p) {
   const form = modal.querySelector("form");
   const error = form.querySelector(".error");
   $("#back").onclick = () => showPhoto(shown.indexOf(p));
+  exclusiveAll(form);
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (busy) return;
     const data = Object.fromEntries(new FormData(form));
+    const picked = pickedGroups(form);
     const fields = {
       title: data.title.trim(),
       category: Number(data.category),
-      household: Number(data.household) || null,
+      households: picked.length ? picked : null,
       taken: data.taken.trim(),
       place: data.place.trim(),
       people: data.people.trim(),

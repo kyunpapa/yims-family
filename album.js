@@ -67,7 +67,7 @@ function deviceLabel() {
 }
 
 async function openLocal() {
-  const { samples } = await import("./sample.js?v=household1");
+  const { samples } = await import("./sample.js?v=households1");
   const open = indexedDB.open("im-sample", 1);
   open.onupgradeneeded = () =>
     open.result.createObjectStore("photos", { keyPath: "id" });
@@ -287,7 +287,7 @@ export async function adminLogout() {
   finally { location.reload(); }
 }
 
-const editable = ["title", "category", "household", "taken", "place", "people"];
+const editable = ["title", "category", "households", "taken", "place", "people"];
 export async function updatePhoto(id, fields) {
   const changes = Object.fromEntries(editable.filter((k) => k in fields).map((k) => [k, fields[k]]));
   const rows = unwrap(await db.from("family_photos").update(changes).eq("id", id).select());
