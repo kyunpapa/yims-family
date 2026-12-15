@@ -1,0 +1,688 @@
+import { invitationName, invitationHash, invitationToken } from "./invitation.js";
+import { categories, drawing } from "./art.js";
+import { openAlbum, savePhoto, getFile, demo, invite } from "./album.js";
+
+const $ = (s) => document.querySelector(s);
+const icon = (n) =>
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg#' +
+  n +
+  '"/></svg>';
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (m) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        m
+      ],
+  );
+const dateLabel = (p) =>
+  p.taken
+    ? p.taken.length === 4
+      ? p.taken + "년"
+      : p.taken.replaceAll("-", ". ")
+    : "날짜 미상";
+const favKey = demo ? "demo-hearts" : "family-hearts";
+const likes = new Set(
+  JSON.parse(
+    localStorage.getItem(favKey) ??
+      (demo ? '["sample-2","sample-8","sample-12"]' : "[]"),
+  ),
+);
+const sorts = ["최신순", "촬영일 최신순", "촬영일 오래된순"];
+const modal = $("#modal"),
+  search = $("#search"),
+  board = $("#board"),
+  empty = $("#empty");
+let photos = [],
+  shown = [],
+  category = 0,
+  liked = false,
+  sort = 0,
+  filters = {},
+  cols = 0,
+  timer,
+  detail = 0,
+  cleanup = () => {},
+  busy = false;
+const notify = (message) => {
+  clearTimeout(timer);
+  $("#toast").textContent = message;
+  $("#toast").hidden = false;
+  timer = setTimeout(() => ($("#toast").hidden = true), 2600);
+};
+document
+  .querySelectorAll("[data-icon]")
+  .forEach((el) => (el.outerHTML = icon(el.dataset.icon)));
+function popup(title, body) {
+  cleanup();
+  cleanup = () => {};
+  modal.className = title ? "" : "viewer";
+  const close =
+    '<button type="button" class="close" aria-label="닫기">' +
+    icon("x") +
+    "</button>";
+  modal.innerHTML = title
+    ? '<div class="modal-head"><h2>' + title + "</h2>" + close + "</div>" + body
+    : body.replace("<!--close-->", close);
+  modal.setAttribute("aria-label", title || "사진 크게 보기");
+  modal.querySelector(".close").onclick = () => {
+    if (!busy) modal.close();
+  };
+  if (!modal.open) modal.showModal();
+}
+modal.oncancel = (e) => {
+  if (busy) e.preventDefault();
+};
+modal.onclose = () => {
+  cleanup();
+  cleanup = () => {};
+  modal.replaceChildren();
+};
+modal.onclick = (e) => {
+  if (e.target !== modal || busy) return;
+  const r = modal.getBoundingClientRect();
+  if (
+    e.clientX < r.left ||
+    e.clientX > r.right ||
+    e.clientY < r.top ||
+    e.clientY > r.bottom
+  )
+    modal.close();
+};
+const observer = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const img = entry.target,
+        p = photos.find((item) => item.id === img.dataset.id);
+      observer.unobserve(img);
+      if (!p) continue;
+      p.loading ??= getFile(p).then(
+        (blob) => (p.src = URL.createObjectURL(blob)),
+      );
+      p.loading
+        .then((src) => (img.src = src))
+        .catch(() => {
+          p.loading = null;
+          img.alt = "사진을 불러오지 못했습니다";
+        });
+    }
+  },
+  { rootMargin: "400px" },
+);
+function masonry() {
+  observer.disconnect();
+  cols = Number(getComputedStyle(board).getPropertyValue("--cols"));
+  const heights = Array(cols).fill(0),
+    html = Array(cols).fill("");
+  const width =
+    (board.clientWidth - parseFloat(getComputedStyle(board).gap) * (cols - 1)) /
+    cols;
+  for (const [i, p] of shown.entries()) {
+    const col = heights.indexOf(Math.min(...heights));
+    heights[col] += width * p.ratio + 80;
+    html[col] +=
+      '<article class="photo"><button class="view" data-open="' +
+      i +
+      '" aria-label="' +
+      esc(p.title) +
+      ' 크게 보기" style="aspect-ratio:1/' +
+      p.ratio +
+      '"><img alt="' +
+      esc(p.title) +
+      '" ' +
+      (p.src
+        ? 'loading="lazy" src="' + esc(p.src) + '"'
+        : 'data-id="' + esc(p.id) + '"') +
+      "></button>" +
+      '<button class="love" data-love="' +
+      i +
+      '" aria-label="' +
+      esc(p.title) +
+      ' 좋아요" aria-pressed="' +
+      likes.has(p.id) +
+      '">' +
+      icon("heart") +
+      "</button>" +
+      '<div class="caption"><span>' +
+      esc(p.title) +
+      '</span></div><div class="meta"><time>' +
+      esc(dateLabel(p)) +
+      "</time>" +
+      (p.place ? "<span>" + esc(p.place) + "</span>" : "") +
+      "</div></article>";
+  }
+  board.innerHTML = html.map((column) => "<div>" + column + "</div>").join("");
+  board
+    .querySelectorAll("img[data-id]")
+    .forEach((img) => observer.observe(img));
+}
+function reset() {
+  search.value = "";
+  category = 0;
+  liked = false;
+  filters = {};
+  sort = 0;
+  $("#categories").scrollLeft = 0;
+  render();
+}
+function render() {
+  const terms = search.value.toLowerCase().trim().split(/\s+/);
+  shown = photos
+    .filter((p) => {
+      if ((category && category !== p.category) || (liked && !likes.has(p.id)))
+        return false;
+      if (filters.year && !p.taken?.startsWith(filters.year)) return false;
+      if (filters.place && p.place !== filters.place) return false;
+      if (filters.people && !names(p).includes(filters.people)) return false;
+      const text = [
+        p.title,
+        p.taken,
+        dateLabel(p),
+        p.place,
+        p.people,
+        categories[p.category],
+      ]
+        .join(" ")
+        .toLowerCase();
+      return terms.every((t) => text.includes(t));
+    })
+    .sort((a, b) => {
+      if (!sort) return b.created_at.localeCompare(a.created_at);
+      if (!a.taken || !b.taken) return Number(!!b.taken) - Number(!!a.taken);
+      return a.taken.localeCompare(b.taken) * (sort === 1 ? -1 : 1);
+    });
+  $("#categories").innerHTML = categories
+    .map(
+      (label, i) =>
+        '<button aria-pressed="' +
+        (i === category) +
+        '" data-cat="' +
+        i +
+        '">' +
+        drawing(i) +
+        label +
+        "</button>",
+    )
+    .join("");
+  $("#favorites").setAttribute("aria-pressed", liked);
+  $("#sort span").textContent = sorts[sort];
+  $("#clear").hidden = !search.value;
+  const active = Object.values(filters).filter(Boolean);
+  $("#filters").classList.toggle("on", !!active.length);
+  $("#summary").hidden = !active.length && !search.value;
+  $("#summary").innerHTML =
+    esc([...active, shown.length + "장"].join(" · ")) +
+    "<button>초기화</button>";
+  $("#summary button").onclick = reset;
+  masonry();
+  empty.hidden = !!shown.length;
+  if (!shown.length) {
+    const first = !photos.length;
+    empty.innerHTML =
+      icon(first ? "images" : liked ? "heart" : "search") +
+      "<h3>" +
+      (first
+        ? "첫 가족사진을 올려 보세요"
+        : liked
+          ? "좋아요를 누른 사진이 없어요"
+          : "조건에 맞는 사진이 없어요") +
+      "</h3><p>" +
+      (first
+        ? "가족과 함께한 순간들을 여기에 모아 두세요."
+        : liked
+          ? "사진의 하트를 눌러 이 브라우저에 모아 보세요."
+          : "다른 검색어나 분류를 선택해 보세요.") +
+      '</p><button class="secondary">' +
+      (first ? "사진 올리기" : "전체 사진 보기") +
+      "</button>";
+    $("#empty button").onclick = first ? upload : reset;
+  }
+}
+function toggle(p) {
+  if (likes.has(p.id)) likes.delete(p.id);
+  else likes.add(p.id);
+  localStorage.setItem(favKey, JSON.stringify([...likes]));
+}
+board.onclick = (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  if (btn.dataset.open !== undefined) return showPhoto(+btn.dataset.open);
+  const p = shown[+btn.dataset.love];
+  toggle(p);
+  if (liked) render();
+  else btn.setAttribute("aria-pressed", likes.has(p.id));
+};
+function showPhoto(i) {
+  detail = (i + shown.length) % shown.length;
+  const p = shown[detail];
+  const buttons =
+    shown.length > 1
+      ? '<button class="round prev" aria-label="이전 사진">' +
+        icon("chevron-left") +
+        '</button><button class="round next" aria-label="다음 사진">' +
+        icon("chevron-right") +
+        "</button>"
+      : "";
+  popup(
+    "",
+    '<div class="stage"><img alt="' +
+      esc(p.title) +
+      '">' +
+      buttons +
+      "<!--close--></div>" +
+      '<div class="details"><div><h2>' +
+      esc(p.title) +
+      "</h2><p>" +
+      esc(
+        [dateLabel(p), p.place, categories[p.category]]
+          .filter(Boolean)
+          .join(" · "),
+      ) +
+      "</p><p>" +
+      esc(p.people) +
+      "</p></div>" +
+      '<div class="row"><button class="round like-detail" aria-label="좋아요" aria-pressed="' +
+      likes.has(p.id) +
+      '">' +
+      icon("heart") +
+      '</button><button id="download" class="round" aria-label="원본 다운로드" title="원본 다운로드">' +
+      icon("download") +
+      "</button></div></div>",
+  );
+  let objectUrl;
+  const img = $(".stage img");
+  if (p.src) img.src = p.src;
+  const original = getFile(p, true)
+    .then((blob) => {
+      if (!img.isConnected) return;
+      objectUrl = URL.createObjectURL(blob);
+      img.src = objectUrl;
+      return objectUrl;
+    })
+    .catch(() => {
+      if (img.isConnected) img.alt = "원본을 불러오지 못했습니다";
+    });
+  $("#download").onclick = async () => {
+    const href = await original;
+    if (!href) {
+      $("#download").textContent = "오류";
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = p.title + "." + p.ext;
+    a.click();
+  };
+  cleanup = () => {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  };
+  if (buttons) {
+    $(".prev").onclick = () => showPhoto(detail - 1);
+    $(".next").onclick = () => showPhoto(detail + 1);
+  }
+  $(".like-detail").onclick = () => {
+    toggle(p);
+    $(".like-detail").setAttribute("aria-pressed", likes.has(p.id));
+    if (liked) {
+      modal.close();
+      render();
+    } else
+      board
+        .querySelector('[data-love="' + detail + '"]')
+        .setAttribute("aria-pressed", likes.has(p.id));
+  };
+}
+const names = (p) =>
+  (p.people || "")
+    .split(/[,，]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+function filterDialog() {
+  const select = (key, label, values) =>
+    "<label>" +
+    label +
+    '<select name="' +
+    key +
+    '"><option value="">전체</option>' +
+    [...new Set(values.filter(Boolean))]
+      .map(
+        (v) =>
+          "<option " +
+          (filters[key] === v ? "selected" : "") +
+          ">" +
+          esc(v) +
+          "</option>",
+      )
+      .join("") +
+    "</select></label>";
+  popup(
+    "상세 필터",
+    "<form>" +
+      select(
+        "year",
+        "촬영 연도",
+        photos
+          .map((p) => p.taken?.slice(0, 4))
+          .sort()
+          .reverse(),
+      ) +
+      select("place", "장소", photos.map((p) => p.place).sort()) +
+      select("people", "인물", photos.flatMap(names).sort()) +
+      '<div class="row"><button type="button" class="secondary" id="reset">초기화</button><button class="primary">적용하기</button></div></form>',
+  );
+  $("#reset").onclick = () =>
+    modal.querySelectorAll("select").forEach((s) => (s.value = ""));
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    filters = Object.fromEntries(new FormData(e.target));
+    modal.close();
+    render();
+  };
+}
+function share() {
+  if (demo) {
+    popup(
+      invitationName,
+      '<p>지금은 예시 사진을 둘러보는 미리보기입니다. 가족용 사진첩에서는 초대 링크 하나로 사진을 보고 올릴 수 있어요.</p><button class="primary">확인</button>',
+    );
+    $("dialog .primary").onclick = () => modal.close();
+    return;
+  }
+  popup(
+    invitationName,
+    '<p>이 링크를 가진 사람은 누구나 사진을 보고 원본을 내려받거나 사진을 올릴 수 있어요. 가족에게만 전달해 주세요.</p><input readonly aria-label="초대 링크" class="share"><button class="primary">' +
+      icon("copy") +
+      "초대 링크 복사</button>",
+  );
+  const input = $(".share");
+  input.value = location.origin + location.pathname + invitationHash(invite);
+  input.onclick = () => input.select();
+  $("dialog .primary").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(input.value);
+      modal.close();
+      notify("초대 링크를 복사했어요");
+    } catch {
+      input.select();
+      $("dialog .primary").textContent = "선택된 링크를 복사해 주세요";
+    }
+  };
+}
+const types = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+async function prepare(file) {
+  const image = await createImageBitmap(file);
+  const ratio = image.height / image.width;
+  if (ratio < 0.05 || ratio > 20) {
+    image.close();
+    throw Error("사진의 가로세로 비율을 확인해 주세요.");
+  }
+  const scale = Math.min(1, 960 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  const preview = await new Promise((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", 0.86),
+  );
+  if (!preview) throw Error("사진 변환 실패");
+  return { preview, ratio };
+}
+function upload() {
+  popup(
+    "사진 올리기",
+    '<form><input type="file" hidden id="files" accept="image/jpeg,image/png,image/webp" multiple><button type="button" class="drop">' +
+      icon("image-plus") +
+      "사진 선택 또는 끌어놓기<small>JPG, PNG, WebP · 한 장당 20MB 이하</small></button>" +
+      '<label>제목<input name="title" maxlength="80" placeholder="예) 제주에서 보낸 여름"></label>' +
+      '<div class="row"><label>분류<select name="category">' +
+      categories
+        .slice(1)
+        .map(
+          (c, i) =>
+            '<option value="' +
+            (i + 1) +
+            '" ' +
+            ((category || 4) === i + 1 ? "selected" : "") +
+            ">" +
+            c +
+            "</option>",
+        )
+        .join("") +
+      "</select></label>" +
+      '<label>촬영일<input name="taken" placeholder="2025 또는 2025-05-08" maxlength="10" inputmode="text"></label></div>' +
+      '<label>장소<input name="place" placeholder="어디에서 찍었나요?" maxlength="80"></label>' +
+      '<label>인물<input name="people" placeholder="엄마, 아빠, 지우" maxlength="200"></label>' +
+      (demo
+        ? "<small>미리보기에서는 이 브라우저에만 저장됩니다.</small>"
+        : "<small>원본과 촬영 정보가 초대받은 가족에게 공유됩니다.</small>") +
+      '<div class="error" role="alert"></div><button class="primary" id="save">올리기</button></form>',
+  );
+  const fileInput = $("#files"),
+    drop = $(".drop"),
+    error = $(".error"),
+    save = $("#save");
+  let files = [],
+    urls = [];
+  cleanup = () => urls.forEach((u) => URL.revokeObjectURL(u));
+  function choose(list) {
+    if (!list.length || busy) return;
+    if (
+      [...list].some(
+        (f) => !types[f.type] || f.size > 20 * 1024 * 1024 || !f.size,
+      )
+    ) {
+      error.textContent = "20MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.";
+      return;
+    }
+    cleanup();
+    files = [...list];
+    urls = files.slice(0, 5).map((f) => URL.createObjectURL(f));
+    drop.innerHTML =
+      '<span class="thumbs">' +
+      urls.map((u) => '<img alt="" src="' + u + '">').join("") +
+      "</span>" +
+      files.length +
+      "장 선택됨 · 다시 선택";
+    save.textContent = files.length + "장 올리기";
+    error.textContent = "";
+  }
+  drop.onclick = () => fileInput.click();
+  fileInput.onchange = () => choose(fileInput.files);
+  drop.ondragover = (e) => e.preventDefault();
+  drop.ondrop = (e) => {
+    e.preventDefault();
+    choose(e.dataTransfer.files);
+  };
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const form = e.target;
+    const data = Object.fromEntries(new FormData(form));
+    const date = data.taken.trim();
+    if (!files.length) {
+      error.textContent = "먼저 사진을 선택해 주세요.";
+      return;
+    }
+    if (
+      date &&
+      !(
+        /^[1-9]\d{3}$/.test(date) ||
+        (/^[1-9]\d{3}-\d\d-\d\d$/.test(date) &&
+          !isNaN(Date.parse(date)) &&
+          new Date(date).toISOString().startsWith(date))
+      )
+    ) {
+      error.textContent =
+        "촬영일을 연도 또는 2025-05-08 형식으로 입력해 주세요.";
+      return;
+    }
+    error.textContent = "";
+    busy = true;
+    const controls = modal.querySelectorAll("button,input,select");
+    controls.forEach((el) => (el.disabled = true));
+    const count = files.length;
+    try {
+      while (files.length) {
+        const file = files[0];
+        save.textContent =
+          count - files.length + 1 + " / " + count + "장 저장 중…";
+        const { preview, ratio } = await prepare(file);
+        const title =
+          data.title.trim() ||
+          file.name.replace(/\.[^.]+$/, "").slice(0, 80) ||
+          "우리 가족";
+        await savePhoto(
+          {
+            title,
+            category: Number(data.category),
+            taken: date,
+            place: data.place.trim(),
+            people: data.people.trim(),
+            ratio,
+            ext: types[file.type],
+          },
+          file,
+          preview,
+        );
+        files.shift();
+      }
+      modal.close();
+      await load();
+      notify(count + "장을 저장했어요");
+    } catch {
+      if (files.length < count) {
+        drop.textContent = files.length + "장 남음 · 다시 선택";
+        await load();
+      }
+      error.textContent =
+        "저장하지 못했어요. 사진 형식이나 저장 공간, 연결 상태를 확인해 주세요.";
+      save.textContent = "다시 시도";
+    } finally {
+      busy = false;
+      controls.forEach((el) => (el.disabled = false));
+    }
+  };
+}
+function attach() {
+  $("#home").onclick = reset;
+  $("#upload").onclick = upload;
+  $("#invite").onclick = share;
+  $("#categories").onclick = (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    category = +btn.dataset.cat;
+    const offset = $("#categories").scrollLeft;
+    render();
+    $("#categories").scrollLeft = offset;
+    $("#categories [aria-pressed=true]").scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+    });
+  };
+  $("#favorites").onclick = () => {
+    liked = !liked;
+    render();
+  };
+  $("#filters").onclick = filterDialog;
+  search.oninput = render;
+  $("#clear").onclick = () => {
+    search.value = "";
+    render();
+    search.focus();
+  };
+  const menu = $("#options");
+  function sortMenu(show) {
+    menu.hidden = !show;
+    $("#sort").setAttribute("aria-expanded", show);
+    menu.innerHTML = sorts
+      .map(
+        (s, i) =>
+          '<button aria-pressed="' + (sort === i) + '">' + s + "</button>",
+      )
+      .join("");
+  }
+  $("#sort").onclick = () => sortMenu(menu.hidden);
+  menu.onclick = (e) => {
+    if (e.target.closest("button")) {
+      sort = sorts.indexOf(e.target.textContent);
+      sortMenu(false);
+      render();
+    }
+  };
+  document.onclick = (e) => {
+    if (!menu.hidden && !e.target.closest(".sort")) sortMenu(false);
+  };
+  document.onkeydown = (e) => {
+    if (e.key === "Escape") sortMenu(false);
+    if (!modal.open || !modal.classList.contains("viewer")) return;
+    if (e.key === "ArrowLeft") showPhoto(detail - 1);
+    if (e.key === "ArrowRight") showPhoto(detail + 1);
+  };
+  window.onresize = () => {
+    if (cols !== Number(getComputedStyle(board).getPropertyValue("--cols")))
+      masonry();
+  };
+}
+async function load() {
+  let error = false;
+  try {
+    photos = await openAlbum();
+  } catch {
+    photos = null;
+    error = true;
+  }
+  document.body.classList.remove("loading");
+  if (!photos) {
+    document
+      .querySelectorAll(".head>*:not(#home),.toolbar")
+      .forEach((el) => (el.hidden = true));
+    board.replaceChildren();
+    empty.hidden = false;
+    empty.innerHTML =
+      icon("lock-keyhole") +
+      '<div class="invite-name" lang="en">' + esc(invitationName) + "</div>" +
+      "<h3>" +
+      (error ? "사진첩에 연결하지 못했어요" : "가족 초대 링크가 필요해요") +
+      "</h3><p>" +
+      (error
+        ? "잠시 후 다시 시도해 주세요."
+        : "가족에게 받은 초대 링크로 사진첩을 열어 주세요.") +
+      '</p><button class="secondary">' +
+      (error ? "다시 시도" : "예시 사진 둘러보기") +
+      "</button>";
+    if (!error) {
+      const form = document.createElement("form");
+      form.className = "join";
+      form.innerHTML = '<input type="password" required autocomplete="off" placeholder="초대 링크 붙여넣기" aria-label="가족 초대 링크"><button class="primary">사진첩 열기</button>';
+      const input = form.querySelector("input");
+      input.oninput = () => input.setCustomValidity("");
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        const key = invitationToken(input.value.trim());
+        if (!key) {
+          input.setCustomValidity("가족 초대 링크 전체를 붙여넣어 주세요.");
+          input.reportValidity();
+          return;
+        }
+        location.hash = invitationHash(key);
+      };
+      empty.insertBefore(form, empty.querySelector(".secondary"));
+      if (invite) empty.querySelector("p").textContent = "초대 링크가 올바르지 않거나 만료됐어요. 새 링크를 확인해 주세요.";
+    }
+    $("#empty > button").onclick = () => {
+      if (!error) location.hash = "demo";
+      location.reload();
+    };
+    return;
+  }
+  $("#demo").hidden = !demo;
+  attach();
+  reset();
+}
+window.onhashchange = () => location.reload();
+load();

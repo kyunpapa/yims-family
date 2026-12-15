@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>yim's family · 임씨네 사진첩</title>
+    <meta property="og:title" content="yim's family" />
+    <meta property="og:description" content="임씨네 가족 사진첩 초대장" />
+    <link rel="icon" href="./mark.svg" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="./logo.woff2"
+    />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body class="loading">
+    <header>
+      <div class="wrap head">
+        <button id="home" aria-label="임씨네 사진첩 홈">
+          <img src="./mark.svg" alt="" />임씨네 사진첩
+        </button>
+        <label class="search"
+          ><i data-icon="search"></i
+          ><input
+            id="search"
+            placeholder="날짜, 장소, 인물로 검색"
+            autocomplete="off"
+            aria-label="사진 검색" /><button
+            hidden
+            id="clear"
+            aria-label="검색어 지우기"
+          >
+            <i data-icon="x"></i></button
+        ></label>
+        <div class="actions">
+          <button id="invite" aria-label="가족 초대">
+            <i data-icon="link"></i><span>가족 초대</span>
+          </button>
+          <button class="primary" id="upload">
+            <i data-icon="plus"></i>사진 올리기
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="toolbar">
+        <nav aria-label="사진 분류" id="categories"></nav>
+        <div class="tools">
+          <button id="favorites" aria-pressed="false">
+            <i data-icon="heart"></i>좋아요
+          </button>
+          <span class="line"></span>
+          <div class="sort">
+            <button id="sort" aria-expanded="false">
+              <span>최신순</span><i data-icon="chevron-down"></i>
+            </button>
+            <div class="menu" id="options" hidden></div>
+          </div>
+          <button id="filters" aria-label="상세 필터" title="상세 필터">
+            <i data-icon="sliders-horizontal"></i>
+          </button>
+        </div>
+      </div>
+      <div id="summary" hidden></div>
+      <section id="board" aria-label="사진 보드"></section>
+      <div role="status" id="empty">사진첩을 열고 있어요…</div>
+      <footer id="demo" hidden>
+        미리보기용 예시 사진입니다. 추가한 사진은 이 브라우저에만 저장됩니다.
+      </footer>
+    </main>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
