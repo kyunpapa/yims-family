@@ -1,7 +1,7 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
-import { unlock } from "./unlock.js";
-import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, demo, invite } from "./album.js?v=family2";
+import { unlock } from "./unlock.js?v=family3";
+import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, demo, invite } from "./album.js?v=family3";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
@@ -661,7 +661,7 @@ async function load() {
       const form = document.createElement("form");
       form.className = "join";
       form.innerHTML = `
-        <input type="password" required autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="가족 비밀번호" aria-label="가족 비밀번호">
+        <input type="password" inputmode="numeric" required autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="숫자 6자리" aria-label="가족 비밀번호">
         <label class="remember"><input type="checkbox" checked>이 브라우저에서 자동 입장</label>
         <div class="error" role="alert"></div>
         <button class="primary">사진첩 열기</button>`;
@@ -687,7 +687,7 @@ async function load() {
         submit.disabled = false;
       };
       empty.insertBefore(form, empty.querySelector(".secondary"));
-      if (invite) empty.querySelector("p").textContent = "초대 링크가 올바르지 않거나 만료됐어요. 새 링크를 확인해 주세요.";
+      if (invite) empty.querySelector("p").textContent = "비밀번호가 틀렸거나 변경됐어요. 여러 번 실패하면 10분 후 다시 시도해 주세요.";
     }
     $("#empty > button").onclick = () => {
       if (!error) location.hash = "demo";
