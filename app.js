@@ -1,7 +1,7 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js";
-import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, demo, invite } from "./album.js";
+import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, demo, invite } from "./album.js?v=family2";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
