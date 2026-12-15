@@ -26,6 +26,7 @@ if (fragment) {
   sessionStorage.setItem("family-invite", fragment);
 }
 let db, bucket, client;
+export let admin = false;
 const unwrap = ({ data, error }) => {
   if (error) throw error;
   return data;
@@ -58,9 +59,15 @@ export async function openAlbum() {
   db = client ??= createClient(url, publishableKey, {
     auth: { detectSessionInUrl: false, storage: sessionStorage },
   });
-  if (!unwrap(await db.auth.getSession()).session)
-    unwrap(await db.auth.signInAnonymously());
-  if (!unwrap(await db.rpc("join_family", { invitation: invite }))) {
+  const session = unwrap(await db.auth.getSession()).session;
+  if (!session) unwrap(await db.auth.signInAnonymously());
+  const joined = unwrap(await db.rpc("join_family", { invitation: invite }));
+  if (!joined && session && !session.user.is_anonymous) {
+    // 관리자 세션으로 입장이 안 되면 관리자 모드만 끄고 다시 엽니다.
+    await db.auth.signOut({ scope: "local" });
+    return openAlbum();
+  }
+  if (!joined) {
     if (localStorage.getItem(memoryKey) === invite) localStorage.removeItem(memoryKey);
     sessionStorage.removeItem("family-invite");
     sessionStorage.removeItem("remember-family");
@@ -72,6 +79,8 @@ export async function openAlbum() {
     sessionStorage.removeItem("remember-family");
   }
   bucket = db.storage.from("family-photos");
+  admin = !!session && !session.user.is_anonymous && (await checkAdmin());
+  if (admin) cleanupDeletions().catch(() => {});
   const items = [];
   for (let offset = 0; ; offset += 500) {
     const batch = unwrap(
@@ -100,7 +109,7 @@ export async function getFile(photo, original = false) {
 
 export async function getComments(photoId) {
   if (demo) return JSON.parse(localStorage.getItem("demo-comments") || "{}")[photoId] || [];
-  return unwrap(await db.from("family_comments").select("author, body, created_at").eq("photo_id", photoId).order("created_at").order("id"));
+  return unwrap(await db.from("family_comments").select("id, author, body, created_at").eq("photo_id", photoId).order("created_at").order("id"));
 }
 
 export async function saveComment(photoId, author, body) {
@@ -131,4 +140,63 @@ export async function savePhoto(meta, file, preview) {
   unwrap(await bucket.upload(photo.id + "/original." + photo.ext, file));
   unwrap(await bucket.upload(photo.id + "/preview.jpg", preview));
   unwrap(await db.from("family_photos").insert(photo));
+}
+
+async function checkAdmin() {
+  const { data, error } = await db.rpc("family_is_admin");
+  return !error && data === true;
+}
+
+// 관리자: 이메일 계정으로 로그인합니다. 관리자로 지정된 계정이 아니면 다시 로그아웃합니다.
+export async function adminLogin(email, password) {
+  if (demo) throw Error("미리보기에서는 관리자 로그인을 쓸 수 없어요.");
+  const { error } = await db.auth.signInWithPassword({ email, password });
+  if (error)
+    throw Error(
+      /confirm/i.test(error.message)
+        ? "이메일 인증이 아직 안 된 계정이에요."
+        : "이메일 또는 비밀번호가 맞지 않아요.",
+    );
+  // 관리자도 가족 구성원이어야 하므로 같은 가족 비밀번호로 먼저 입장합니다.
+  const joined = await db.rpc("join_family", { invitation: invite });
+  if (joined.error || !joined.data || !(await checkAdmin())) {
+    await db.auth.signOut({ scope: "local" });
+    throw Error("관리자로 지정된 계정이 아니에요.");
+  }
+  location.reload();
+}
+
+export async function adminLogout() {
+  try { await db.auth.signOut({ scope: "local" }); }
+  finally { location.reload(); }
+}
+
+const editable = ["title", "category", "taken", "place", "people"];
+export async function updatePhoto(id, fields) {
+  const changes = Object.fromEntries(editable.filter((k) => k in fields).map((k) => [k, fields[k]]));
+  const rows = unwrap(await db.from("family_photos").update(changes).eq("id", id).select());
+  if (!rows.length) throw Error("수정 권한이 없어요.");
+  return rows[0];
+}
+
+// DB 함수가 사진과 댓글을 지우고 삭제 목록에 남깁니다. 파일은 그 목록을 보고 정리합니다.
+export async function deletePhoto(photo) {
+  unwrap(await db.rpc("family_delete_photo", { target: photo.id }));
+  await removeFiles(photo.id, photo.ext).catch(() => {});
+}
+
+async function removeFiles(id, ext) {
+  unwrap(await bucket.remove([id + "/original." + ext, id + "/preview.jpg"]));
+  unwrap(await db.from("family_photo_deletions").delete().eq("photo_id", id));
+}
+
+// 이전에 파일 정리가 중간에 끊긴 사진이 있으면 관리자 입장 때 마저 지웁니다.
+async function cleanupDeletions() {
+  const pending = unwrap(await db.from("family_photo_deletions").select("photo_id, ext"));
+  for (const item of pending) await removeFiles(item.photo_id, item.ext);
+}
+
+export async function deleteComment(id) {
+  const rows = unwrap(await db.from("family_comments").delete().eq("id", id).select("id"));
+  if (!rows.length) throw Error("삭제 권한이 없어요.");
 }

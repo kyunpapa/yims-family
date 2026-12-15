@@ -1,11 +1,11 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js?v=family3";
-import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, getComments, saveComment, demo, invite } from "./album.js?v=comments1";
+import { enterAlbum, lockAlbum, openAlbum, savePhoto, getFile, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment } from "./album.js?v=admin1";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=admin1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -22,6 +22,12 @@ const dateLabel = (p) =>
       ? p.taken + "년"
       : p.taken.replaceAll("-", ". ")
     : "날짜 미상";
+const validDate = (date) =>
+  !date ||
+  /^[1-9]\d{3}$/.test(date) ||
+  (/^[1-9]\d{3}-\d\d-\d\d$/.test(date) &&
+    !isNaN(Date.parse(date)) &&
+    new Date(date).toISOString().startsWith(date));
 const favKey = demo ? "demo-hearts" : "family-hearts";
 const likes = new Set(
   JSON.parse(
@@ -289,7 +295,15 @@ function showPhoto(i) {
       icon("heart") +
       '</button><button id="download" class="round" aria-label="원본 다운로드" title="원본 다운로드">' +
       icon("download") +
-      '</button></div></div><section class="comments"><h3>댓글</h3><div class="comment-list" aria-live="polite">댓글을 불러오는 중이에요.</div><form class="comment-form"><label>이름<input name="author" maxlength="30" required autocomplete="name"></label><label>댓글<textarea name="body" maxlength="1000" required rows="3"></textarea></label><button class="primary" type="submit">댓글 남기기</button><p class="comment-error" role="status"></p></form></section>',
+      "</button>" +
+      (admin
+        ? '<button id="editPhoto" class="round admin-tool" aria-label="사진 정보 수정" title="사진 정보 수정">' +
+          icon("pencil") +
+          '</button><button id="deletePhoto" class="round admin-tool danger" aria-label="사진 삭제" title="사진 삭제">' +
+          icon("trash-2") +
+          "</button>"
+        : "") +
+      '</div></div><section class="comments"><h3>댓글</h3><div class="comment-list" aria-live="polite">댓글을 불러오는 중이에요.</div><form class="comment-form"><label>이름<input name="author" maxlength="30" required autocomplete="name"></label><label>댓글<textarea name="body" maxlength="1000" required rows="3"></textarea></label><button class="primary" type="submit">댓글 남기기</button><p class="comment-error" role="status"></p></form></section>',
   );
   const section = modal.querySelector(".comments");
   const list = section.querySelector(".comment-list");
@@ -300,12 +314,34 @@ function showPhoto(i) {
     try {
       const comments = await getComments(p.id);
       if (!section.isConnected) return;
-      list.innerHTML = comments.length ? comments.map(comment => '<article class="comment"><strong>' + esc(comment.author) + '</strong><time>' + esc(new Date(comment.created_at).toLocaleDateString("ko-KR")) + '</time><p>' + esc(comment.body) + '</p></article>').join("") : '<p>첫 댓글을 남겨보세요.</p>';
+      list.innerHTML = comments.length ? comments.map(comment => '<article class="comment"><strong>' + esc(comment.author) + '</strong><time>' + esc(new Date(comment.created_at).toLocaleDateString("ko-KR")) + '</time>' + (admin && comment.id != null ? '<button type="button" class="comment-delete" data-comment="' + esc(comment.id) + '" aria-label="' + esc(comment.author) + '님 댓글 삭제">삭제</button>' : '') + '<p>' + esc(comment.body) + '</p></article>').join("") : '<p>첫 댓글을 남겨보세요.</p>';
     } catch {
       if (section.isConnected) list.textContent = "댓글을 불러오지 못했어요. 다시 열어 주세요.";
     }
   }
   refreshComments();
+  list.onclick = async (event) => {
+    const btn = event.target.closest(".comment-delete");
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.confirm !== "yes") {
+      btn.dataset.confirm = "yes";
+      btn.textContent = "정말 삭제";
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await deleteComment(btn.dataset.comment);
+      await refreshComments();
+      notify("댓글을 삭제했어요");
+    } catch (error) {
+      btn.disabled = false;
+      notify(error.message || "댓글을 삭제하지 못했어요");
+    }
+  };
+  if (admin) {
+    $("#editPhoto").onclick = () => editPhoto(p);
+    $("#deletePhoto").onclick = () => removePhoto(p, list.querySelectorAll(".comment").length);
+  }
   form.onsubmit = async event => {
     event.preventDefault();
     const name = author.value.trim();
@@ -426,8 +462,12 @@ function share() {
     invitationName,
     '<p>사진첩 주소를 복사해 가족에게 보내세요. 처음 열 때 필요한 가족 비밀번호는 따로 알려주세요.</p><input readonly aria-label="초대 링크" class="share"><button class="primary">' +
       icon("copy") +
-      "사진첩 주소 복사</button><button id=lockAlbum class=lock-action>이 기기에서 로그아웃</button>",
+      "사진첩 주소 복사</button><button id=lockAlbum class=lock-action>이 기기에서 로그아웃</button>" +
+      (admin
+        ? '<button id="adminEntry" class="lock-action">관리자 모드 끄기</button>'
+        : '<button id="adminEntry" class="lock-action">관리자 로그인</button>'),
   );
+  $("#adminEntry").onclick = admin ? adminLogout : adminDialog;
   const input = $(".share");
   $("#lockAlbum").onclick = lockAlbum;
   input.value = location.origin + location.pathname;
@@ -542,15 +582,7 @@ function upload() {
       error.textContent = "먼저 사진을 선택해 주세요.";
       return;
     }
-    if (
-      date &&
-      !(
-        /^[1-9]\d{3}$/.test(date) ||
-        (/^[1-9]\d{3}-\d\d-\d\d$/.test(date) &&
-          !isNaN(Date.parse(date)) &&
-          new Date(date).toISOString().startsWith(date))
-      )
-    ) {
+    if (!validDate(date)) {
       error.textContent =
         "촬영일을 연도 또는 2025-05-08 형식으로 입력해 주세요.";
       return;
@@ -602,10 +634,160 @@ function upload() {
     }
   };
 }
+function adminDialog() {
+  popup(
+    "관리자 로그인",
+    '<form><p class="hint">관리자는 사진 정보를 고치고, 사진과 댓글을 지울 수 있어요.</p>' +
+      '<label>이메일<input name="email" type="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>' +
+      '<label>비밀번호<input name="password" type="password" required autocomplete="current-password"></label>' +
+      '<div class="error" role="alert"></div><button class="primary">로그인</button></form>',
+  );
+  const form = modal.querySelector("form");
+  form.elements.email.focus();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    const button = form.querySelector(".primary");
+    button.disabled = true;
+    button.textContent = "확인 중…";
+    form.querySelector(".error").textContent = "";
+    try {
+      await adminLogin(form.elements.email.value.trim(), form.elements.password.value);
+    } catch (error) {
+      form.querySelector(".error").textContent =
+        error.message || "로그인하지 못했어요. 다시 시도해 주세요.";
+      button.disabled = false;
+      button.textContent = "로그인";
+      form.elements.password.select();
+    } finally {
+      busy = false;
+    }
+  };
+}
+function adminMenu() {
+  popup(
+    "관리자 모드",
+    '<p>사진을 열면 <b>수정</b>·<b>삭제</b> 버튼이, 댓글 옆에는 <b>삭제</b> 버튼이 보여요. 이 탭을 닫으면 관리자 모드도 꺼집니다.</p>' +
+      '<button class="primary" id="adminOff">관리자 모드 끄기</button>',
+  );
+  $("#adminOff").onclick = adminLogout;
+}
+function editPhoto(p) {
+  popup(
+    "사진 정보 수정",
+    '<form><label>제목<input name="title" maxlength="80" required value="' +
+      esc(p.title) +
+      '"></label>' +
+      '<div class="row"><label>분류<select name="category">' +
+      categories
+        .slice(1)
+        .map(
+          (c, i) =>
+            '<option value="' +
+            (i + 1) +
+            '" ' +
+            (p.category === i + 1 ? "selected" : "") +
+            ">" +
+            c +
+            "</option>",
+        )
+        .join("") +
+      "</select></label>" +
+      '<label>촬영일<input name="taken" placeholder="2025 또는 2025-05-08" maxlength="10" value="' +
+      esc(p.taken) +
+      '"></label></div>' +
+      '<label>장소<input name="place" maxlength="80" value="' +
+      esc(p.place) +
+      '"></label>' +
+      '<label>인물<input name="people" maxlength="200" placeholder="엄마, 아빠, 지우" value="' +
+      esc(p.people) +
+      '"></label>' +
+      '<div class="error" role="alert"></div><div class="row actions-row"><button type="button" class="secondary" id="back">취소</button><button class="primary">저장</button></div></form>',
+  );
+  const form = modal.querySelector("form");
+  const error = form.querySelector(".error");
+  $("#back").onclick = () => showPhoto(shown.indexOf(p));
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const data = Object.fromEntries(new FormData(form));
+    const fields = {
+      title: data.title.trim(),
+      category: Number(data.category),
+      taken: data.taken.trim(),
+      place: data.place.trim(),
+      people: data.people.trim(),
+    };
+    if (!fields.title) return (error.textContent = "제목을 입력해 주세요.");
+    if (!validDate(fields.taken))
+      return (error.textContent =
+        "촬영일을 연도 또는 2025-05-08 형식으로 입력해 주세요.");
+    busy = true;
+    const controls = form.querySelectorAll("button,input,select");
+    controls.forEach((el) => (el.disabled = true));
+    error.textContent = "";
+    try {
+      const saved = await updatePhoto(p.id, fields);
+      Object.assign(p, fields, saved, { src: p.src, loading: p.loading });
+      busy = false;
+      render();
+      const index = shown.indexOf(p);
+      if (index >= 0) showPhoto(index);
+      else modal.close();
+      notify("사진 정보를 고쳤어요");
+    } catch (err) {
+      error.textContent = err.message || "저장하지 못했어요. 다시 시도해 주세요.";
+      controls.forEach((el) => (el.disabled = false));
+    } finally {
+      busy = false;
+    }
+  };
+}
+function removePhoto(p, commentCount) {
+  popup(
+    "사진 삭제",
+    "<p>‘" +
+      esc(p.title) +
+      "’ 사진" +
+      (commentCount ? "과 댓글 " + commentCount + "개를" : "을") +
+      " 사진첩에서 지울까요? 원본 파일도 함께 지워지며 되돌릴 수 없어요.</p>" +
+      '<div class="error" role="alert"></div><div class="row actions-row"><button type="button" class="secondary" id="back">취소</button><button class="primary danger" id="confirmDelete">삭제</button></div>',
+  );
+  $("#back").onclick = () => showPhoto(shown.indexOf(p));
+  $("#confirmDelete").onclick = async () => {
+    if (busy) return;
+    busy = true;
+    const buttons = modal.querySelectorAll("button");
+    buttons.forEach((el) => (el.disabled = true));
+    $("#confirmDelete").textContent = "지우는 중…";
+    try {
+      await deletePhoto(p);
+      photos = photos.filter((item) => item !== p);
+      likes.delete(p.id);
+      localStorage.setItem(favKey, JSON.stringify([...likes]));
+      if (p.src?.startsWith("blob:")) URL.revokeObjectURL(p.src);
+      busy = false;
+      modal.close();
+      render();
+      notify("사진을 삭제했어요");
+    } catch (err) {
+      modal.querySelector(".error").textContent =
+        err.message || "삭제하지 못했어요. 다시 시도해 주세요.";
+      buttons.forEach((el) => (el.disabled = false));
+      $("#confirmDelete").textContent = "다시 시도";
+    } finally {
+      busy = false;
+    }
+  };
+}
 function attach() {
   $("#home").onclick = reset;
   $("#upload").onclick = upload;
   $("#invite").onclick = share;
+  $("#admin").hidden = !admin;
+  $("#admin").onclick = adminMenu;
+  document.body.classList.toggle("admin", admin);
   $("#categories").onclick = (e) => {
     const btn = e.target.closest("button");
     if (!btn) return;

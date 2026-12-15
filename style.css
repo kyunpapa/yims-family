@@ -891,3 +891,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   #home { font-size: 17px; }
   .archive-title { font-size: 25px; }
 }
+
+/* 관리자 모드 */
+#admin { display: flex; align-items: center; gap: 6px; color: #8a4b2d; font-weight: 650; }
+#admin[hidden] { display: none; }
+#admin:hover { color: #6b3820; }
+.round.admin-tool { color: #725240; }
+.round.danger, .comment-delete { color: #b03629; }
+.round.danger:hover { background: #f3dcd6; }
+.primary.danger { background: #a8382b; }
+.primary.danger:hover { background: #862a20; }
+.actions-row { margin-top: 10px; align-items: stretch; }
+.actions-row > * { margin-top: 0 !important; height: 46px; justify-content: center; }
+dialog .hint { font-size: 14px; color: var(--muted); margin-bottom: 16px; }
+dialog p b { font-weight: 700; }
+.comment-delete { float: right; font-size: 12.5px; padding: 2px 8px; border-radius: 2px; }
+.comment-delete:hover { background: #f3dcd6; }
+@media (max-width: 760px) { #admin span { display: none; } }
+#adminEntry { margin-top: 8px; }
