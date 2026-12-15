@@ -1033,3 +1033,8 @@ select,
   .view { border-radius: 9px; }
   dialog { border-radius: 20px; }
 }
+
+/* 아이폰 Safari 상단(상태 표시줄 주변) 흐림 영역에 헤더가 겹치지 않게 모바일에서 살짝 내립니다 */
+@media (max-width: 760px) {
+  header { padding-top: calc(env(safe-area-inset-top, 0px) + 20px); }
+}
