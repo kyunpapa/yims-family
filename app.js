@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=fade1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=date1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -21,7 +21,7 @@ const dateLabel = (p) =>
     ? p.taken.length === 4
       ? p.taken + "년"
       : p.taken.replaceAll("-", ". ")
-    : "날짜 미상";
+    : "";
 const validDate = (date) =>
   !date ||
   /^[1-9]\d{3}$/.test(date) ||
@@ -202,11 +202,15 @@ function masonry() {
       "</button>" +
       '<div class="caption"><span>' +
       esc(p.title) +
-      '</span></div><div class="meta"><time>' +
-      esc(dateLabel(p)) +
-      "</time>" +
-      (p.place ? "<span>" + esc(p.place) + "</span>" : "") +
-      "</div></article>";
+      "</span></div>" +
+      // 날짜가 없으면 그 칸을 빼고, 날짜·장소가 모두 없으면 줄 자체를 그리지 않아요.
+      (p.taken || p.place
+        ? '<div class="meta">' +
+          (p.taken ? "<time>" + esc(dateLabel(p)) + "</time>" : "") +
+          (p.place ? "<span>" + esc(p.place) + "</span>" : "") +
+          "</div>"
+        : "") +
+      "</article>";
   }
   board.innerHTML = html.map((column) => "<div>" + column + "</div>").join("");
   board
