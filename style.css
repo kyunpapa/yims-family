@@ -1127,3 +1127,95 @@ button.like-total { cursor: pointer; }
 @media (max-width: 760px) {
   .multi { top: 10px; left: 10px; }
 }
+
+/* ---------------------------------------------------------------
+   헤더의 내 이름 버튼 + 메뉴
+   --------------------------------------------------------------- */
+.me-menu { position: relative; }
+#me {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 9px 0 5px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-pill, 999px);
+  background: #fffdf9;
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ink);
+}
+#me:hover { border-color: #b9a58f; }
+#me[aria-expanded="true"] { border-color: var(--accent); }
+#me .icon { width: 15px; height: 15px; color: var(--muted); }
+.me-name { max-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.avatar.big { width: 40px; height: 40px; font-size: 16px; }
+#me.pending .avatar,
+.avatar.pending { background: #f3e2bd; color: #6b4a1d; box-shadow: 0 0 0 2px #e0b867; }
+/* 관리자 모드: 아바타 오른쪽 아래 작은 표시 */
+#me.admin .avatar::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #b06a2b;
+  border: 2px solid #fffdf9;
+}
+#meMenu {
+  top: 52px;
+  right: 0;
+  width: 260px;
+  padding: 6px;
+  z-index: 20;
+}
+.me-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--hair);
+}
+.me-head b { display: block; font-size: 16px; }
+.me-head small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.35; }
+#meMenu button {
+  align-items: center;
+  gap: 11px;
+  min-height: 46px;
+  font-size: 15px;
+  color: var(--ink);
+}
+#meMenu button .icon { width: 19px; height: 19px; color: var(--muted); }
+#meMenu button:hover,
+#meMenu button:focus-visible { background: #f4ede3; outline: none; }
+#meMenu .danger,
+#meMenu .danger .icon { color: #b03629; }
+#meMenu .danger[data-confirm="yes"] { background: #fbe9e5; font-weight: 650; }
+#meMenu hr { border: 0; border-top: 1px solid var(--hair); margin: 5px 6px; }
+@media (max-width: 760px) {
+  #me { height: 40px; gap: 5px; padding: 0 7px 0 4px; font-size: 14px; }
+  #me .avatar { width: 30px; height: 30px; font-size: 13.5px; }
+  .me-name { max-width: 4.5em; }
+  #meMenu { top: 48px; width: min(280px, calc(100vw - 32px)); }
+}
+@media (max-width: 380px) {
+  #me { padding-right: 6px; }
+  .me-name { max-width: 3.5em; }
+}

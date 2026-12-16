@@ -1,11 +1,11 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js?v=family3";
-import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=posts1";
+import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=me1";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=households1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=me1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -607,29 +607,19 @@ function filterDialog() {
 function share() {
   if (demo) {
     popup(
-      invitationName,
+      "가족 초대",
       '<p>지금은 예시 사진을 둘러보는 미리보기입니다. 가족용 사진첩에서는 초대 링크 하나로 사진을 보고 올릴 수 있어요.</p><button class="primary">확인</button>',
     );
     $("dialog .primary").onclick = () => modal.close();
     return;
   }
   popup(
-    invitationName,
-    (me.profile || me.pending
-      ? '<p class="me-line">지금 프로필 · <b>' + esc((me.profile || me.pending).name) + "</b> (" + households[(me.profile || me.pending).household - 1] + ")" + (me.pending ? " · 승인 대기" : "") + '<button id="switchProfile" type="button">다른 이름으로 바꾸기</button></p>'
-      : "") +
+    "가족 초대",
     '<p>사진첩 주소를 복사해 가족에게 보내세요. 처음 열 때 필요한 가족 비밀번호는 따로 알려주세요.</p><input readonly aria-label="초대 링크" class="share"><button class="primary">' +
       icon("copy") +
-      "사진첩 주소 복사</button><button id=lockAlbum class=lock-action>이 기기에서 로그아웃</button>" +
-      (admin
-        ? '<button id="adminEntry" class="lock-action">관리자 모드 끄기</button>'
-        : '<button id="adminEntry" class="lock-action">관리자 로그인</button>'),
+      "사진첩 주소 복사</button>",
   );
-  $("#adminEntry").onclick = admin ? adminLogout : adminDialog;
-  const switcher = $("#switchProfile");
-  if (switcher) switcher.onclick = switchProfile;
   const input = $(".share");
-  $("#lockAlbum").onclick = lockAlbum;
   input.value = location.origin + location.pathname;
   input.onclick = () => input.select();
   $("dialog .primary").onclick = async () => {
@@ -829,15 +819,70 @@ function adminDialog() {
     }
   };
 }
-function adminMenu() {
-  popup(
-    "관리자 모드",
-    '<p>사진을 열면 <b>수정</b>·<b>삭제</b> 버튼이, 댓글 옆에는 <b>삭제</b> 버튼이 보여요. 이 탭을 닫으면 관리자 모드도 꺼집니다.</p>' +
-      '<button class="primary" id="adminProfiles">프로필 관리</button>' +
-      '<button class="secondary wide-button" id="adminOff">관리자 모드 끄기</button>',
-  );
-  $("#adminProfiles").onclick = () => profileAdmin();
-  $("#adminOff").onclick = adminLogout;
+// ---------- 헤더의 내 이름 버튼과 메뉴 ----------
+// 지금 누구로 들어와 있는지 늘 보이고, 초대·이름 바꾸기·관리자·로그아웃을 한곳에 모읍니다.
+function meState() {
+  const who = me.profile || me.pending;
+  if (demo) return { name: "예시 모드", initial: "예", line: "예시 사진을 둘러보는 중이에요" };
+  if (!who) return { name: "프로필 없음", initial: "?", line: "" };
+  const group = households[who.household - 1];
+  return {
+    name: who.name,
+    initial: [...who.name][0],
+    line: me.pending ? "승인 대기 중 · 기기 번호 " + (me.pending.ticket || "") : group + (admin ? " · 관리자 모드" : ""),
+  };
+}
+function paintMe() {
+  const btn = $("#me");
+  const st = meState();
+  btn.querySelector(".avatar").textContent = st.initial;
+  btn.querySelector(".me-name").textContent = st.name;
+  btn.classList.toggle("pending", !!me.pending);
+  btn.classList.toggle("admin", admin);
+  btn.setAttribute("aria-label", "내 메뉴 · " + st.name + (me.pending ? " (승인 대기)" : "") + (admin ? " (관리자)" : ""));
+}
+function meMenu(show) {
+  const menu = $("#meMenu");
+  menu.hidden = !show;
+  $("#me").setAttribute("aria-expanded", show);
+  if (!show) return;
+  const st = meState();
+  const item = (act, ico, label, cls = "") =>
+    '<button type="button" role="menuitem" data-act="' + act + '"' + (cls ? ' class="' + cls + '"' : "") + ">" + icon(ico) + "<span>" + label + "</span></button>";
+  menu.innerHTML =
+    '<div class="me-head"><span class="avatar big' + (me.pending ? " pending" : "") + '" aria-hidden="true">' + esc(st.initial) + "</span><div><b>" + esc(st.name) + "</b>" +
+    (st.line ? "<small>" + esc(st.line) + "</small>" : "") + "</div></div>" +
+    item("invite", "link", "가족 초대") +
+    (demo
+      ? ""
+      : item("switch", "arrow-left-right", "다른 이름으로 바꾸기") +
+        "<hr>" +
+        (admin
+          ? item("profiles", "shield-check", "프로필 관리") + item("adminOff", "lock-keyhole", "관리자 모드 끄기")
+          : item("adminLogin", "shield-check", "관리자 로그인")) +
+        "<hr>" +
+        item("logout", "log-out", "이 기기에서 로그아웃", "danger"));
+  // 휴대폰에서는 버튼이 왼쪽에 있어 메뉴가 화면 밖으로 나가지 않게 옆으로 밀어 줍니다.
+  menu.style.right = "0px";
+  const r = menu.getBoundingClientRect(), pad = 12;
+  const shift = r.left < pad ? pad - r.left : r.right > innerWidth - pad ? innerWidth - pad - r.right : 0;
+  if (shift) menu.style.right = -shift + "px";
+  menu.querySelector("button")?.focus();
+}
+function meAction(act, btn) {
+  if (act === "logout" && btn.dataset.confirm !== "yes") {
+    // 실수로 누르면 비밀번호를 다시 넣어야 하니 한 번 더 확인합니다.
+    btn.dataset.confirm = "yes";
+    btn.querySelector("span").textContent = "한 번 더 누르면 로그아웃돼요";
+    return;
+  }
+  meMenu(false);
+  if (act === "invite") share();
+  if (act === "switch") switchProfile();
+  if (act === "profiles") profileAdmin();
+  if (act === "adminOff") adminLogout();
+  if (act === "adminLogin") adminDialog();
+  if (act === "logout") lockAlbum();
 }
 function editPhoto(p) {
   popup(
@@ -1200,9 +1245,12 @@ function attach() {
   $("#home").onclick = reset;
   $("#upload").onclick = () => (canWrite() ? upload() : notify(lockedMessage()));
   pendingBar();
-  $("#invite").onclick = share;
-  $("#admin").hidden = !admin;
-  $("#admin").onclick = adminMenu;
+  paintMe();
+  $("#me").onclick = () => meMenu($("#meMenu").hidden);
+  $("#meMenu").onclick = (e) => {
+    const btn = e.target.closest("[data-act]");
+    if (btn) meAction(btn.dataset.act, btn);
+  };
   document.body.classList.toggle("admin", admin);
   $("#categories").onclick = (e) => {
     const btn = e.target.closest("button");
@@ -1248,9 +1296,13 @@ function attach() {
   };
   document.onclick = (e) => {
     if (!menu.hidden && !e.target.closest(".sort")) sortMenu(false);
+    if (!$("#meMenu").hidden && !e.target.closest(".me-menu")) meMenu(false);
   };
   document.onkeydown = (e) => {
-    if (e.key === "Escape") sortMenu(false);
+    if (e.key === "Escape") {
+      sortMenu(false);
+      if (!$("#meMenu").hidden) { meMenu(false); $("#me").focus(); }
+    }
     if (!modal.open || !modal.classList.contains("viewer")) return;
     if (e.target.matches("input, textarea, select")) return;
     if (e.key === "ArrowLeft" && !slideTo(slideAt() - 1)) showPhoto(detail - 1);
@@ -1340,7 +1392,7 @@ async function load() {
 }
 function showAlbum() {
   document.body.classList.remove("entry");
-  document.querySelectorAll(".head>*:not(#home):not(#admin),.toolbar").forEach((el) => (el.hidden = false));
+  document.querySelectorAll(".head>*:not(#home),.toolbar").forEach((el) => (el.hidden = false));
   $("#demo").hidden = !demo;
   attach();
   reset();

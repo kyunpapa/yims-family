@@ -22,8 +22,8 @@
       crossorigin
       href="./PretendardVariable.woff2"
     />
-    <link rel="stylesheet" href="./style.css?v=posts1" />
-    <script type="module" src="./app.js?v=posts2"></script>
+    <link rel="stylesheet" href="./style.css?v=me1" />
+    <script type="module" src="./app.js?v=me1"></script>
   </head>
   <body class="loading">
     <header>
@@ -45,12 +45,12 @@
             <i data-icon="x"></i></button
         ></label>
         <div class="actions">
-          <button id="admin" hidden aria-label="관리자 모드" title="관리자 모드">
-            <i data-icon="shield-check"></i><span>관리자</span>
-          </button>
-          <button id="invite" aria-label="가족 초대">
-            <i data-icon="link"></i><span>가족 초대</span>
-          </button>
+          <div class="me-menu">
+            <button id="me" aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu">
+              <span class="avatar" aria-hidden="true"></span><span class="me-name"></span><i data-icon="chevron-down"></i>
+            </button>
+            <div class="menu" id="meMenu" role="menu" hidden></div>
+          </div>
           <button class="primary" id="upload">
             <i data-icon="plus"></i>사진 올리기
           </button>
