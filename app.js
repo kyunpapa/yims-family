@@ -1,11 +1,11 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js?v=family3";
-import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=me1";
+import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=own1";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=big1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=own1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -106,6 +106,10 @@ const notify = (message) => {
 document
   .querySelectorAll("[data-icon]")
   .forEach((el) => (el.outerHTML = icon(el.dataset.icon)));
+// 관리자는 모든 게시물을, 활성 프로필은 자기가 올린 게시물·댓글을 고치고 지울 수 있어요(서버 권한과 같은 규칙).
+const mineId = () => (!demo && !me.pending && me.profile?.id) || null;
+const canManage = (p) => admin || (!!mineId() && p.uploaded_by === mineId());
+const canRemoveComment = (c) => c.id != null && (admin || (!!mineId() && c.profile_id === mineId()));
 const commentName = () => (demo ? "나" : me.profile?.name || "");
 function popup(title, body) {
   cleanup();
@@ -436,7 +440,7 @@ function showPhoto(i) {
       '</button><button id="download" class="round" aria-label="원본 다운로드" title="원본 다운로드">' +
       icon("download") +
       "</button>" +
-      (admin
+      (canManage(p)
         ? '<button id="editPhoto" class="round admin-tool" aria-label="사진 정보 수정" title="사진 정보 수정">' +
           icon("pencil") +
           '</button><button id="deletePhoto" class="round admin-tool danger" aria-label="사진 삭제" title="사진 삭제">' +
@@ -476,7 +480,7 @@ function showPhoto(i) {
     try {
       const comments = await getComments(p.id);
       if (!section.isConnected) return;
-      list.innerHTML = comments.length ? comments.map(comment => '<article class="comment"><strong>' + esc(comment.author) + '</strong><time>' + esc(new Date(comment.created_at).toLocaleDateString("ko-KR")) + '</time>' + (admin && comment.id != null ? '<button type="button" class="comment-delete" data-comment="' + esc(comment.id) + '" aria-label="' + esc(comment.author) + '님 댓글 삭제">삭제</button>' : '') + (!demo && !comment.profile_id ? '<span class="no-profile">프로필 기록 없음</span>' : '') + '<p>' + esc(comment.body) + '</p></article>').join("") : '<p>첫 댓글을 남겨보세요.</p>';
+      list.innerHTML = comments.length ? comments.map(comment => '<article class="comment"><strong>' + esc(comment.author) + '</strong><time>' + esc(new Date(comment.created_at).toLocaleDateString("ko-KR")) + '</time>' + (canRemoveComment(comment) ? '<button type="button" class="comment-delete" data-comment="' + esc(comment.id) + '" aria-label="' + esc(comment.author) + '님 댓글 삭제">삭제</button>' : '') + (!demo && !comment.profile_id ? '<span class="no-profile">프로필 기록 없음</span>' : '') + '<p>' + esc(comment.body) + '</p></article>').join("") : '<p>첫 댓글을 남겨보세요.</p>';
     } catch {
       if (section.isConnected) list.textContent = "댓글을 불러오지 못했어요. 다시 열어 주세요.";
     }
@@ -500,7 +504,7 @@ function showPhoto(i) {
       notify(error.message || "댓글을 삭제하지 못했어요");
     }
   };
-  if (admin) {
+  if (canManage(p)) {
     $("#editPhoto").onclick = () => editPhoto(p);
     $("#deletePhoto").onclick = () => removePhoto(p, list.querySelectorAll(".comment").length);
   }

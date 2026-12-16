@@ -128,8 +128,9 @@ export async function openAlbum() {
   }
   bucket = db.storage.from("family-photos");
   admin = !!session && !session.user.is_anonymous && (await checkAdmin());
-  if (admin) cleanupDeletions().catch(() => {});
   await resumeProfile();
+  // 관리자, 또는 내가 지운 게시물의 남은 파일이 있으면 정리합니다.
+  if (admin || me.profile) cleanupDeletions().catch(() => {});
   const [items, people, extra] = await Promise.all([
     pageAll(() => db.from("family_photos").select("*").order("created_at", { ascending: false }).order("id")),
     pageAll(() => db.from("family_profiles").select("id, name, household, active").order("id")),
