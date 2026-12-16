@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=show1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=show2#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -322,7 +322,7 @@ zoom.onclose = () => {
 // ---------- 슬라이드쇼 (할머니용: 모든 사진이 저절로 넘어가요) ----------
 const show = $("#show");
 let showByBack = false;
-const SHOW_MS = 6000;
+const SHOW_MS = 5000;
 function slideshow() {
   // 지금 보이는 목록(분류·검색·정렬 그대로)의 모든 사진, 여러 장 게시물은 한 장씩 모두
   const list = shown.flatMap((p) => imagesOf(p).map((im, k) => ({ p, im, k, src: k ? im.src : p.src })));

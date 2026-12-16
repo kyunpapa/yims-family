@@ -1332,8 +1332,8 @@ nav button { height: 44px; }
 .show-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.2s ease-in-out; will-change: opacity, transform; }
 .show-img.on { opacity: 1; }
 .show-img.cut { transition: none; }
-.show-img.drift-a { animation: drift-a 7.5s linear forwards; }
-.show-img.drift-b { animation: drift-b 7.5s linear forwards; }
+.show-img.drift-a { animation: drift-a 6.5s linear forwards; }
+.show-img.drift-b { animation: drift-b 6.5s linear forwards; }
 @keyframes drift-a { from { transform: scale(1); } to { transform: scale(1.07) translate(1.2%, -1%); } }
 @keyframes drift-b { from { transform: scale(1.07) translate(-1.2%, 1%); } to { transform: scale(1); } }
 .show-caption { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 48px 20px calc(env(safe-area-inset-bottom, 0px) + 18px); background: linear-gradient(transparent, #000a); font-size: 17px; line-height: 1.4; text-align: center; text-shadow: 0 1px 3px #0008; }
