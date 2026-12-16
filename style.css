@@ -1283,3 +1283,14 @@ nav button { height: 44px; }
 
 /* 입장 화면: 예시 보기는 작은 글자 링크 */
 .entry-panel .demo-link { display: block; width: 100%; min-height: 44px; margin-top: 6px; text-align: center; font-size: 14px; color: var(--muted); }
+
+/* 사진 한 장 크게 보기 */
+.stage .carousel img { cursor: zoom-in; }
+#zoom { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; overflow: hidden; touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
+#zoom::backdrop { background: #000; }
+#zoom img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; transform-origin: center; will-change: transform; -webkit-user-drag: none; pointer-events: none; }
+#zoom.zoomed { cursor: grab; }
+#zoom .zoom-close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); right: 14px; z-index: 1; background: #ffffff26; color: #fff; }
+#zoom .zoom-close:hover { background: #ffffff40; }
+#zoom .zoom-hint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); transform: translateX(-50%); margin: 0; padding: 8px 14px; border-radius: 999px; background: #0009; color: #fff; font-size: 14px; white-space: nowrap; transition: opacity .6s; pointer-events: none; }
+#zoom .zoom-hint.fade { opacity: 0; }

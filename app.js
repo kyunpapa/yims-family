@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=entry2#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=zoom1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -110,6 +110,113 @@ document
 const mineId = () => (!demo && !me.pending && me.profile?.id) || null;
 const canManage = (p) => admin || (!!mineId() && p.uploaded_by === mineId());
 const canRemoveComment = (c) => c.id != null && (admin || (!!mineId() && c.profile_id === mineId()));
+// ---------- 사진 한 장 크게 보기 (두 손가락 확대·축소, 두 번 톡 확대) ----------
+const zoom = $("#zoom");
+let zoomByBack = false;
+function openZoom(src, full, alt) {
+  zoom.innerHTML =
+    '<img alt="" draggable="false"><button type="button" class="close zoom-close" aria-label="크게 보기 닫기">' +
+    icon("x") +
+    '</button><p class="zoom-hint">두 손가락으로 벌리면 확대돼요 · 두 번 톡 치면 확대/원래대로</p>';
+  const img = zoom.querySelector("img");
+  img.src = src;
+  img.alt = alt || "";
+  Promise.resolve(full).then((url) => { if (url && zoom.open) img.src = url; });
+  let s = 1, x = 0, y = 0, lastTap = 0, lastTapAt = null, moved = 0;
+  const pts = new Map();
+  let start = null;
+  const center = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
+  function apply() {
+    s = Math.min(5, Math.max(1, s));
+    const mx = Math.max(0, (img.offsetWidth * s - innerWidth) / 2);
+    const my = Math.max(0, (img.offsetHeight * s - innerHeight) / 2);
+    x = Math.min(mx, Math.max(-mx, x));
+    y = Math.min(my, Math.max(-my, y));
+    if (s === 1) x = y = 0;
+    img.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")";
+    zoom.classList.toggle("zoomed", s > 1);
+  }
+  // 화면의 한 점(px, py)을 기준으로 배율을 바꿔요.
+  function zoomAt(px, py, s2) {
+    const c = center();
+    const r = s2 / s;
+    x = px - c.x - (px - c.x - x) * r;
+    y = py - c.y - (py - c.y - y) * r;
+    s = s2;
+    apply();
+  }
+  function begin() {
+    const [a, b] = [...pts.values()];
+    start = b
+      ? { s, x, y, d: Math.hypot(a.x - b.x, a.y - b.y), m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+      : { s, x, y, p: { ...a } };
+  }
+  zoom.onpointerdown = (e) => {
+    if (e.target.closest(".zoom-close")) return;
+    zoom.setPointerCapture?.(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) moved = 0;
+    zoom.querySelector(".zoom-hint")?.remove();
+    begin();
+  };
+  zoom.onpointermove = (e) => {
+    if (!pts.has(e.pointerId) || !start) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const [a, b] = [...pts.values()];
+    if (b && start.d) {
+      const c = center();
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const s2 = Math.min(5, Math.max(1, (start.s * Math.hypot(a.x - b.x, a.y - b.y)) / start.d));
+      const r = s2 / start.s;
+      s = s2;
+      x = m.x - c.x - (start.m.x - c.x - start.x) * r;
+      y = m.y - c.y - (start.m.y - c.y - start.y) * r;
+      moved = 99;
+      apply();
+    } else if (!b && start.p) {
+      moved = Math.max(moved, Math.hypot(a.x - start.p.x, a.y - start.p.y));
+      if (s > 1) {
+        x = start.x + a.x - start.p.x;
+        y = start.y + a.y - start.p.y;
+        apply();
+      }
+    }
+  };
+  zoom.onpointerup = zoom.onpointercancel = (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const p = pts.get(e.pointerId);
+    pts.delete(e.pointerId);
+    if (pts.size) return begin();
+    start = null;
+    if (e.type === "pointercancel" || moved > 10) return;
+    const now = Date.now();
+    if (now - lastTap < 320 && lastTapAt && Math.hypot(p.x - lastTapAt.x, p.y - lastTapAt.y) < 40) {
+      if (s > 1) { s = 1; apply(); } else zoomAt(p.x, p.y, 2.5);
+      lastTap = 0;
+    } else {
+      lastTap = now;
+      lastTapAt = p;
+    }
+  };
+  zoom.onwheel = (e) => {
+    e.preventDefault();
+    zoomAt(e.clientX, e.clientY, Math.min(5, Math.max(1, s * Math.exp(-e.deltaY * 0.002))));
+  };
+  zoom.querySelector(".zoom-close").onclick = () => zoom.close();
+  zoom.showModal();
+  history.pushState({ yimsZoom: true }, "");
+  img.onload = apply;
+  setTimeout(() => zoom.querySelector(".zoom-hint")?.classList.add("fade"), 2200);
+}
+zoom.onclose = () => {
+  zoom.replaceChildren();
+  zoom.classList.remove("zoomed");
+  // 닫기 버튼·Esc로 닫았으면 열 때 남긴 기록을 되돌려요(뒤로 가기로 닫은 경우는 이미 돌아감).
+  if (!zoomByBack && history.state?.yimsZoom) {
+    backPending = true;
+    history.back();
+  }
+};
 const commentName = () => (demo ? "나" : me.profile?.name || "");
 function popup(title, body) {
   cleanup();
@@ -158,7 +265,13 @@ addEventListener("popstate", () => {
   if (backPending) {
     backPending = false;
     // 되돌아가는 사이에 새 창이 열렸으면 기록을 다시 남겨요.
-    if (backClose) history.pushState({ yimsLayer: true }, "");
+    if (backClose && !zoom.open) history.pushState({ yimsLayer: true }, "");
+    return;
+  }
+  if (zoom.open) {
+    zoomByBack = true;
+    zoom.close();
+    zoomByBack = false;
     return;
   }
   if (!backClose) return;
@@ -576,6 +689,12 @@ function showPhoto(i) {
     }, 60);
   });
   modal.querySelectorAll("[data-dot]").forEach((d) => (d.onclick = () => slideTo(Number(d.dataset.dot))));
+  // 사진을 톡 누르면 그 장만 화면 가득 띄워 손가락으로 확대·축소할 수 있어요.
+  carousel.onclick = (e) => {
+    const n = slides.indexOf(e.target);
+    if (n < 0) return;
+    openZoom(slides[n].src, original(n), slides[n].alt);
+  };
   slideAt = () => current;
   show(0);
   $("#sharePhoto").onclick = () => sharePhoto(p);
@@ -1354,7 +1473,7 @@ function attach() {
       sortMenu(false);
       if (!$("#meMenu").hidden) { meMenu(false); $("#me").focus(); }
     }
-    if (!modal.open || !modal.classList.contains("viewer")) return;
+    if (!modal.open || !modal.classList.contains("viewer") || zoom.open) return;
     if (e.target.matches("input, textarea, select")) return;
     if (e.key === "ArrowLeft" && !slideTo(slideAt() - 1)) showPhoto(detail - 1);
     if (e.key === "ArrowRight" && !slideTo(slideAt() + 1)) showPhoto(detail + 1);
