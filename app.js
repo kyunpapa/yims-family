@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=zoom1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=motion1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -110,10 +110,46 @@ document
 const mineId = () => (!demo && !me.pending && me.profile?.id) || null;
 const canManage = (p) => admin || (!!mineId() && p.uploaded_by === mineId());
 const canRemoveComment = (c) => c.id != null && (admin || (!!mineId() && c.profile_id === mineId()));
-// ---------- 사진 한 장 크게 보기 (두 손가락 확대·축소, 두 번 톡 확대) ----------
+// ---------- 움직임 ----------
+// 휴대폰 '동작 줄이기'를 켠 분께는 움직임 없이 바로 보여요.
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const nativeClose = HTMLDialogElement.prototype.close;
+// 창을 닫을 때 짧게 사라지는 모습을 보여 준 뒤 실제로 닫아요.
+function softClose(dlg, ms = 190, before) {
+  if (!dlg.open || dlg.closeTimer) return;
+  if (calm()) return nativeClose.call(dlg);
+  before?.();
+  dlg.classList.add("closing");
+  dlg.closeTimer = setTimeout(() => {
+    dlg.closeTimer = null;
+    dlg.classList.remove("closing");
+    nativeClose.call(dlg);
+  }, ms);
+}
+function cancelClose(dlg) {
+  if (!dlg.closeTimer) return;
+  clearTimeout(dlg.closeTimer);
+  dlg.closeTimer = null;
+  dlg.classList.remove("closing");
+}
+
+// ---------- 사진 한 장 크게 보기 (두 손가락 확대·축소, 두 번 톡 확대, 아래로 쓸어 닫기) ----------
 const zoom = $("#zoom");
-let zoomByBack = false;
-function openZoom(src, full, alt) {
+let zoomByBack = false,
+  zoomFrom = null;
+const ease = "transform .3s cubic-bezier(.2,.8,.2,1)";
+// 눌렀던 사진 자리(rect)와 화면 가득한 사진 사이의 변환 값
+function heroTransform(img, rect) {
+  const w = img.offsetWidth, h = img.offsetHeight;
+  if (!rect || !w || !h) return null;
+  const k = Math.max(rect.width / w, rect.height / h);
+  const dx = rect.left + rect.width / 2 - innerWidth / 2;
+  const dy = rect.top + rect.height / 2 - innerHeight / 2;
+  return "translate(" + dx + "px," + dy + "px) scale(" + k + ")";
+}
+function openZoom(src, full, alt, fromEl) {
+  cancelClose(zoom);
+  zoomFrom = fromEl || null;
   zoom.innerHTML =
     '<img alt="" draggable="false"><button type="button" class="close zoom-close" aria-label="크게 보기 닫기">' +
     icon("x") +
@@ -122,37 +158,54 @@ function openZoom(src, full, alt) {
   img.src = src;
   img.alt = alt || "";
   Promise.resolve(full).then((url) => { if (url && zoom.open) img.src = url; });
-  let s = 1, x = 0, y = 0, lastTap = 0, lastTapAt = null, moved = 0;
+  let s = 1, x = 0, y = 0, lastTap = 0, lastTapAt = null, moved = 0, drop = 0;
   const pts = new Map();
-  let start = null;
+  let start = null, trail = [];
   const center = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
-  function apply() {
-    s = Math.min(5, Math.max(1, s));
-    const mx = Math.max(0, (img.offsetWidth * s - innerWidth) / 2);
-    const my = Math.max(0, (img.offsetHeight * s - innerHeight) / 2);
-    x = Math.min(mx, Math.max(-mx, x));
-    y = Math.min(my, Math.max(-my, y));
-    if (s === 1) x = y = 0;
-    img.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")";
+  const limits = (sc) => ({
+    x: Math.max(0, (img.offsetWidth * sc - innerWidth) / 2),
+    y: Math.max(0, (img.offsetHeight * sc - innerHeight) / 2),
+  });
+  // 끝을 넘으면 고무줄처럼 덜 따라오게
+  const rubber = (v, max) => (Math.abs(v) <= max ? v : Math.sign(v) * (max + (Math.abs(v) - max) / 3));
+  function paint(animate) {
+    img.style.transition = animate && !calm() ? ease : "none";
+    img.style.transform = "translate(" + x + "px," + (y + drop) + "px) scale(" + s * (1 - Math.min(drop, 400) / 1600) + ")";
+    zoom.style.setProperty("--dim", String(1 - Math.min(Math.max(drop, 0), 300) / 400));
     zoom.classList.toggle("zoomed", s > 1);
   }
-  // 화면의 한 점(px, py)을 기준으로 배율을 바꿔요.
-  function zoomAt(px, py, s2) {
+  // 손을 뗐을 때: 1~5배, 사진이 화면 밖으로 빠지지 않는 자리로 부드럽게 돌아가요.
+  function settle(animate = true) {
+    s = Math.min(5, Math.max(1, s));
+    const m = limits(s);
+    x = Math.min(m.x, Math.max(-m.x, x));
+    y = Math.min(m.y, Math.max(-m.y, y));
+    if (s === 1) x = y = 0;
+    paint(animate);
+  }
+  function live() {
+    const m = limits(s);
+    x = rubber(x, m.x);
+    y = rubber(y, m.y);
+    paint(false);
+  }
+  function zoomAt(px, py, s2, animate) {
     const c = center();
     const r = s2 / s;
     x = px - c.x - (px - c.x - x) * r;
     y = py - c.y - (py - c.y - y) * r;
     s = s2;
-    apply();
+    settle(animate);
   }
   function begin() {
     const [a, b] = [...pts.values()];
     start = b
       ? { s, x, y, d: Math.hypot(a.x - b.x, a.y - b.y), m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
       : { s, x, y, p: { ...a } };
+    trail = [];
   }
   zoom.onpointerdown = (e) => {
-    if (e.target.closest(".zoom-close")) return;
+    if (e.target.closest(".zoom-close") || zoom.closeTimer) return;
     zoom.setPointerCapture?.(e.pointerId);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 1) moved = 0;
@@ -166,19 +219,31 @@ function openZoom(src, full, alt) {
     if (b && start.d) {
       const c = center();
       const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const s2 = Math.min(5, Math.max(1, (start.s * Math.hypot(a.x - b.x, a.y - b.y)) / start.d));
+      let s2 = (start.s * Math.hypot(a.x - b.x, a.y - b.y)) / start.d;
+      // 1배보다 작게, 5배보다 크게 벌리면 살짝만 따라와요(놓으면 튕겨 돌아감).
+      if (s2 < 1) s2 = 1 - (1 - s2) / 3;
+      if (s2 > 5) s2 = 5 + (s2 - 5) / 3;
       const r = s2 / start.s;
       s = s2;
       x = m.x - c.x - (start.m.x - c.x - start.x) * r;
       y = m.y - c.y - (start.m.y - c.y - start.y) * r;
+      drop = 0;
       moved = 99;
-      apply();
+      live();
     } else if (!b && start.p) {
-      moved = Math.max(moved, Math.hypot(a.x - start.p.x, a.y - start.p.y));
-      if (s > 1) {
-        x = start.x + a.x - start.p.x;
-        y = start.y + a.y - start.p.y;
-        apply();
+      const dx = a.x - start.p.x, dy = a.y - start.p.y;
+      moved = Math.max(moved, Math.hypot(dx, dy));
+      trail.push({ y: a.y, t: e.timeStamp });
+      if (trail.length > 6) trail.shift();
+      if (start.s > 1) {
+        x = start.x + dx;
+        y = start.y + dy;
+        live();
+      } else if (moved > 10 && dy > 0 && Math.abs(dy) > Math.abs(dx)) {
+        // 원래 크기에서 아래로 쓸면 사진이 따라 내려오고, 충분히 내리면 닫혀요.
+        drop = dy;
+        x = dx / 2;
+        paint(false);
       }
     }
   };
@@ -188,10 +253,18 @@ function openZoom(src, full, alt) {
     pts.delete(e.pointerId);
     if (pts.size) return begin();
     start = null;
-    if (e.type === "pointercancel" || moved > 10) return;
+    if (drop) {
+      const first = trail[0], last = trail[trail.length - 1];
+      const speed = first && last && last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
+      if (drop > 110 || speed > 0.6) return zoom.close();
+      drop = 0;
+      x = 0;
+      return settle(true);
+    }
+    if (e.type === "pointercancel" || moved > 10) return settle(true);
     const now = Date.now();
     if (now - lastTap < 320 && lastTapAt && Math.hypot(p.x - lastTapAt.x, p.y - lastTapAt.y) < 40) {
-      if (s > 1) { s = 1; apply(); } else zoomAt(p.x, p.y, 2.5);
+      if (s > 1) { s = 1; settle(true); } else zoomAt(p.x, p.y, 2.5, true);
       lastTap = 0;
     } else {
       lastTap = now;
@@ -200,19 +273,48 @@ function openZoom(src, full, alt) {
   };
   zoom.onwheel = (e) => {
     e.preventDefault();
-    zoomAt(e.clientX, e.clientY, Math.min(5, Math.max(1, s * Math.exp(-e.deltaY * 0.002))));
+    zoomAt(e.clientX, e.clientY, Math.min(5, Math.max(1, s * Math.exp(-e.deltaY * 0.002))), false);
   };
   zoom.querySelector(".zoom-close").onclick = () => zoom.close();
   zoom.showModal();
   history.pushState({ yimsZoom: true }, "");
-  img.onload = apply;
+  // 눌렀던 사진 자리에서 화면 가득으로 커지며 열려요.
+  const intro = () => {
+    const from = !calm() && heroTransform(img, zoomFrom?.getBoundingClientRect());
+    if (!from) return zoom.classList.add("shown");
+    img.style.transition = "none";
+    img.style.transform = from;
+    img.getBoundingClientRect();
+    zoom.classList.add("shown");
+    paint(true);
+  };
+  if (img.complete && img.naturalWidth) intro();
+  else img.addEventListener("load", intro, { once: true });
+  img.addEventListener("load", () => zoom.open && !pts.size && s > 1 && settle(false));
+  zoom.leave = () => {
+    // 닫힐 때는 원래 사진 자리로 줄어들며 사라져요(자리가 화면에 없으면 그대로 흐려짐).
+    const to = zoomFrom?.isConnected && heroTransform(img, zoomFrom.getBoundingClientRect());
+    img.style.transition = ease + ", opacity .25s";
+    if (to) img.style.transform = to;
+    else img.style.opacity = "0";
+    zoom.classList.remove("shown");
+  };
   setTimeout(() => zoom.querySelector(".zoom-hint")?.classList.add("fade"), 2200);
 }
+zoom.close = () => softClose(zoom, 280, () => zoom.leave?.());
+zoom.oncancel = (e) => {
+  e.preventDefault();
+  zoom.close();
+};
 zoom.onclose = () => {
+  const byBack = zoomByBack;
+  zoomByBack = false;
   zoom.replaceChildren();
-  zoom.classList.remove("zoomed");
-  // 닫기 버튼·Esc로 닫았으면 열 때 남긴 기록을 되돌려요(뒤로 가기로 닫은 경우는 이미 돌아감).
-  if (!zoomByBack && history.state?.yimsZoom) {
+  zoom.className = "";
+  zoom.leave = null;
+  zoomFrom = null;
+  // 닫기 버튼·Esc·쓸어내리기로 닫았으면 열 때 남긴 기록을 되돌려요(뒤로 가기로 닫은 경우는 이미 돌아감).
+  if (!byBack && history.state?.yimsZoom) {
     backPending = true;
     history.back();
   }
@@ -230,6 +332,7 @@ function popup(title, body) {
     ? '<div class="modal-head"><h2>' + title + "</h2>" + close + "</div>" + body
     : body.replace("<!--close-->", close);
   modal.setAttribute("aria-label", title || "사진 크게 보기");
+  cancelClose(modal);
   modal.querySelector(".close").onclick = () => {
     if (!busy) modal.close();
   };
@@ -269,9 +372,10 @@ addEventListener("popstate", () => {
     return;
   }
   if (zoom.open) {
+    // 뒤로 가기로 닫을 때는 기록이 이미 돌아갔으니 되돌리지 않아요.
     zoomByBack = true;
-    zoom.close();
-    zoomByBack = false;
+    if (zoom.closeTimer || calm()) zoom.close();
+    else softClose(zoom, 280, () => zoom.leave?.());
     return;
   }
   if (!backClose) return;
@@ -280,8 +384,10 @@ addEventListener("popstate", () => {
   backClose = null;
   close();
 });
+modal.close = () => softClose(modal);
 modal.oncancel = (e) => {
-  if (busy) e.preventDefault();
+  e.preventDefault();
+  if (!busy) modal.close();
 };
 modal.onclose = () => {
   releaseBack();
@@ -496,9 +602,20 @@ function flip(p, on) {
     hearts.who.set(p.id, list);
   }
 }
+// 하트를 켤 때 한 번 톡 튀어 올라요.
+function popHeart(p) {
+  const btns = [board.querySelector('[data-love="' + shown.indexOf(p) + '"]'), modal.open && modal.querySelector(".like-detail")];
+  for (const b of btns) {
+    if (!b) continue;
+    b.classList.remove("pop");
+    void b.offsetWidth;
+    b.classList.add("pop");
+  }
+}
 async function toggle(p) {
   if (demo) {
     flip(p, !loved(p));
+    if (loved(p)) popHeart(p);
     localStorage.setItem("demo-hearts", JSON.stringify([...hearts.mine]));
     return paintHeart(p);
   }
@@ -506,6 +623,7 @@ async function toggle(p) {
   const on = !loved(p);
   flip(p, on);
   paintHeart(p);
+  if (on) popHeart(p);
   try {
     await setLike(p.id, on);
   } catch {
@@ -514,6 +632,8 @@ async function toggle(p) {
     notify("하트를 저장하지 못했어요");
   }
 }
+// 처음 불러오는 사진은 살짝 흐렸다가 선명해져요.
+board.addEventListener("load", (e) => e.target.tagName === "IMG" && e.target.classList.add("loaded"), true);
 board.onclick = async (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
@@ -693,7 +813,7 @@ function showPhoto(i) {
   carousel.onclick = (e) => {
     const n = slides.indexOf(e.target);
     if (n < 0) return;
-    openZoom(slides[n].src, original(n), slides[n].alt);
+    openZoom(slides[n].src, original(n), slides[n].alt, slides[n]);
   };
   slideAt = () => current;
   show(0);

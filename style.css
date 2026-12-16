@@ -1294,3 +1294,30 @@ nav button { height: 44px; }
 #zoom .zoom-close:hover { background: #ffffff40; }
 #zoom .zoom-hint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); transform: translateX(-50%); margin: 0; padding: 8px 14px; border-radius: 999px; background: #0009; color: #fff; font-size: 14px; white-space: nowrap; transition: opacity .6s; pointer-events: none; }
 #zoom .zoom-hint.fade { opacity: 0; }
+
+/* ---------- 움직임 ---------- */
+@keyframes sheet-in { from { opacity: 0; transform: translateY(24px) scale(.985); } }
+@keyframes sheet-out { to { opacity: 0; transform: translateY(18px) scale(.985); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+@keyframes heart-pop { 0% { transform: scale(1); } 35% { transform: scale(1.32); } 65% { transform: scale(.92); } 100% { transform: scale(1); } }
+#modal[open] { animation: sheet-in .3s cubic-bezier(.2,.8,.2,1); }
+#modal[open]::backdrop { animation: fade-in .3s ease-out; }
+#modal.closing { animation: sheet-out .19s ease-in forwards; }
+#modal.closing::backdrop { animation: fade-out .19s ease-in forwards; }
+#meMenu:not([hidden]), .sort .menu:not([hidden]) { animation: menu-in .16s ease-out; transform-origin: top right; }
+.love.pop .icon, .like-detail.pop .icon { animation: heart-pop .42s cubic-bezier(.2,.8,.2,1); }
+.photo .view img[data-id] { opacity: 0; transition: opacity .4s ease-out, transform .4s; }
+.photo .view img[data-id].loaded { opacity: 1; }
+/* 크게 보기: 배경은 열릴 때 서서히 어두워지고, 아래로 쓸면 옅어져요. */
+#zoom { --dim: 1; background: rgba(0, 0, 0, 0); transition: background .28s ease-out; }
+#zoom.shown { background: rgba(0, 0, 0, var(--dim)); }
+#zoom::backdrop { background: transparent; }
+#zoom .zoom-close, #zoom .zoom-hint { opacity: 0; transition: opacity .25s; }
+#zoom.shown .zoom-close { opacity: 1; }
+#zoom.shown .zoom-hint:not(.fade) { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::backdrop { animation: none !important; }
+  .photo .view img[data-id] { opacity: 1; }
+}
