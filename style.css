@@ -1230,3 +1230,9 @@ button.like-total { cursor: pointer; }
   .entry-panel { padding: 28px 22px 30px; }
 }
 .profile-panel .archive-title { display: none; }
+
+/* 기억하기 체크박스: 제목 + 한 줄 설명 */
+#empty .remember { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; font-weight: 600; }
+#empty .remember input { width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+#empty .remember span { display: grid; gap: 2px; text-align: left; }
+#empty .remember small { font-size: 13px; color: var(--muted); font-weight: 400; }

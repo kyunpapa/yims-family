@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=entry1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=keep1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -1063,7 +1063,7 @@ function rosterStage(state, roster) {
         ? '<form class="add-name" hidden><label>내 이름<input name="name" maxlength="20" required autocomplete="off" placeholder="예) 큰이모"></label><div class="error" role="alert"></div><button class="primary">이 이름으로 시작하기</button></form>' +
           '<button type="button" class="secondary add-toggle">+ 내 이름 추가</button>'
         : "") +
-      '<label class="remember"><input type="checkbox" name="keep" checked>이 폰에서 내 프로필 기억하기</label>' +
+      '<label class="remember"><input type="checkbox" name="keep" checked><span>내 이름 기억하기<small>다음부터 이름을 다시 고르지 않아요</small></span></label>' +
       '<button type="button" class="text-button" data-back>← 다시 고르기</button>',
   );
   const keep = () => panel.querySelector("[name=keep]").checked;
@@ -1346,7 +1346,7 @@ async function load() {
       form.className = "join";
       form.innerHTML = `
         <input type="password" inputmode="numeric" required autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="숫자 6자리" aria-label="가족 비밀번호">
-        <label class="remember"><input type="checkbox" checked>이 브라우저에서 자동 입장</label>
+        <label class="remember"><input type="checkbox" checked><span>비밀번호 기억하기<small>다음부터 비밀번호 없이 바로 열려요</small></span></label>
         <div class="error" role="alert"></div>
         <button class="primary">사진첩 열기</button>`;
       const input = form.querySelector("input");
