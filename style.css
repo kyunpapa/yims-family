@@ -1322,3 +1322,33 @@ nav button { height: 44px; }
   .photo .view img[data-id] { opacity: 1; }
 }
 #pending .pending-ticket { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; }
+
+/* ---------- 슬라이드쇼 ---------- */
+#slideshow { font-weight: 700; color: var(--accent); }
+#show { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; color: #fff; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+#show::backdrop { background: #000; }
+#show[open] { animation: fade-in .4s ease-out; }
+.show-stage { position: absolute; inset: 0; }
+.show-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.2s ease-in-out; will-change: opacity, transform; }
+.show-img.on { opacity: 1; }
+.show-img.cut { transition: none; }
+.show-img.drift-a { animation: drift-a 7.5s linear forwards; }
+.show-img.drift-b { animation: drift-b 7.5s linear forwards; }
+@keyframes drift-a { from { transform: scale(1); } to { transform: scale(1.07) translate(1.2%, -1%); } }
+@keyframes drift-b { from { transform: scale(1.07) translate(-1.2%, 1%); } to { transform: scale(1); } }
+.show-caption { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 48px 20px calc(env(safe-area-inset-bottom, 0px) + 18px); background: linear-gradient(transparent, #000a); font-size: 17px; line-height: 1.4; text-align: center; text-shadow: 0 1px 3px #0008; }
+.show-bar { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #ffffff1f; }
+.show-progress { height: 100%; background: #ffffffb3; transform: scaleX(0); transform-origin: left; }
+.show-controls button { position: absolute; z-index: 1; background: #ffffff26; color: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
+#show.controls .show-controls button, #show.paused .show-controls button { opacity: 1; pointer-events: auto; }
+.show-controls button:hover { background: #ffffff40; }
+.show-close { top: calc(env(safe-area-inset-top, 0px) + 14px); right: 14px; }
+.show-prev, .show-next, .show-toggle { top: 50%; margin-top: -32px; width: 64px !important; height: 64px !important; }
+.show-prev { left: 16px; }
+.show-next { right: 16px; }
+.show-toggle { left: 50%; margin-left: -32px; }
+.show-controls .icon { width: 26px; height: 26px; }
+.show-toggle .icon { fill: currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .show-img.drift-a, .show-img.drift-b { animation: none; }
+}

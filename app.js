@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=appr1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=show1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -319,6 +319,173 @@ zoom.onclose = () => {
     history.back();
   }
 };
+// ---------- 슬라이드쇼 (할머니용: 모든 사진이 저절로 넘어가요) ----------
+const show = $("#show");
+let showByBack = false;
+const SHOW_MS = 6000;
+function slideshow() {
+  // 지금 보이는 목록(분류·검색·정렬 그대로)의 모든 사진, 여러 장 게시물은 한 장씩 모두
+  const list = shown.flatMap((p) => imagesOf(p).map((im, k) => ({ p, im, k, src: k ? im.src : p.src })));
+  if (!list.length) return notify("보여 줄 사진이 없어요");
+  show.innerHTML =
+    '<div class="show-stage"><img class="show-img" alt=""><img class="show-img" alt=""></div>' +
+    '<p class="show-caption"></p>' +
+    '<div class="show-bar"><div class="show-progress"></div></div>' +
+    '<div class="show-controls">' +
+    '<button type="button" class="round show-close" data-s="close" aria-label="슬라이드쇼 끝내기">' + icon("x") + "</button>" +
+    '<button type="button" class="round show-prev" data-s="prev" aria-label="이전 사진">' + icon("chevron-left") + "</button>" +
+    '<button type="button" class="round show-toggle" data-s="toggle" aria-label="잠시 멈춤">' + icon("pause") + "</button>" +
+    '<button type="button" class="round show-next" data-s="next" aria-label="다음 사진">' + icon("chevron-right") + "</button>" +
+    "</div>";
+  const layers = [...show.querySelectorAll(".show-img")];
+  const caption = show.querySelector(".show-caption");
+  const progress = show.querySelector(".show-progress");
+  const toggleBtn = show.querySelector(".show-toggle");
+  const cache = new Map(); // 순번 → 사진 주소(blob)
+  let at = 0, front = 0, playing = true, timer = 0, hideTimer = 0, lock = null, token = 0;
+  const made = [];
+  const keep = (blob) => {
+    const u = URL.createObjectURL(blob);
+    made.push(u);
+    return u;
+  };
+  // 미리보기는 바로, 원본(더 선명)은 뒤에서 받아 와서 바꿔 끼워요.
+  function load(n) {
+    n = (n + list.length) % list.length;
+    if (cache.has(n)) return cache.get(n);
+    const item = list[n];
+    const task = (async () => {
+      let url = item.src || (await getFile(item.k ? item.im : item.p).then(keep).catch(() => ""));
+      getFile(item.k ? item.im : item.p, true)
+        .then((b) => { if (show.open) task.full = keep(b); })
+        .catch(() => {});
+      return url;
+    })();
+    cache.set(n, task);
+    return task;
+  }
+  async function go(n, instant) {
+    at = (n + list.length) % list.length;
+    const mine = ++token;
+    const task = load(at);
+    const url = (await task) || "";
+    if (mine !== token || !show.open) return;
+    const next = layers[1 - front];
+    const prev = layers[front];
+    next.src = task.full || url;
+    next.alt = list[at].p.title;
+    try { await next.decode(); } catch {}
+    if (mine !== token || !show.open) return;
+    // 번갈아 다른 방향으로 천천히 다가가요(사진이 살아 있는 느낌, 폰 부담은 거의 없음).
+    next.classList.remove("on", "drift-a", "drift-b");
+    void next.offsetWidth;
+    next.classList.add("on", at % 2 ? "drift-b" : "drift-a");
+    prev.classList.remove("on");
+    if (instant) prev.classList.add("cut");
+    setTimeout(() => prev.classList.remove("cut"), 50);
+    front = 1 - front;
+    const p = list[at].p;
+    caption.textContent = [p.title, dateLabel(p), p.place].filter(Boolean).join(" · ") + "  ·  " + (at + 1) + " / " + list.length;
+    // 원본이 늦게 오면 보이는 중에 조용히 바꿔요.
+    if (!task.full) {
+      const shownLayer = next;
+      const wait = setInterval(() => {
+        if (mine !== token || !show.open) return clearInterval(wait);
+        if (task.full) {
+          shownLayer.src = task.full;
+          clearInterval(wait);
+        }
+      }, 500);
+    }
+    load(at + 1);
+    schedule();
+  }
+  function schedule() {
+    clearTimeout(timer);
+    progress.style.transition = "none";
+    progress.style.transform = "scaleX(0)";
+    if (!playing) return;
+    void progress.offsetWidth;
+    progress.style.transition = "transform " + SHOW_MS + "ms linear";
+    progress.style.transform = "scaleX(1)";
+    timer = setTimeout(() => go(at + 1), SHOW_MS);
+  }
+  function setPlaying(on) {
+    playing = on;
+    show.classList.toggle("paused", !on);
+    toggleBtn.innerHTML = icon(on ? "pause" : "play");
+    toggleBtn.setAttribute("aria-label", on ? "잠시 멈춤" : "다시 재생");
+    schedule();
+  }
+  // 손대면 조작 버튼이 3초 동안 보였다가 사라져요.
+  function peek() {
+    show.classList.add("controls");
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => playing && show.classList.remove("controls"), 3000);
+  }
+  async function awake() {
+    try { lock = await navigator.wakeLock?.request("screen"); } catch {}
+  }
+  const onVisible = () => { if (!document.hidden && show.open) awake(); };
+  let downX = null;
+  show.onpointerdown = (e) => (downX = e.target.closest("button") ? null : e.clientX);
+  show.onpointerup = (e) => {
+    if (downX === null) return;
+    const dx = e.clientX - downX;
+    downX = null;
+    if (Math.abs(dx) > 50) return go(at + (dx < 0 ? 1 : -1), true), peek();
+    if (show.classList.contains("controls")) show.classList.remove("controls");
+    else peek();
+  };
+  show.onclick = (e) => {
+    const b = e.target.closest("[data-s]");
+    if (!b) return;
+    peek();
+    if (b.dataset.s === "close") show.close();
+    if (b.dataset.s === "toggle") setPlaying(!playing);
+    if (b.dataset.s === "prev") go(at - 1, true);
+    if (b.dataset.s === "next") go(at + 1, true);
+  };
+  show.onkeydown = (e) => {
+    if (e.key === " ") { e.preventDefault(); setPlaying(!playing); peek(); }
+    if (e.key === "ArrowRight") { go(at + 1, true); peek(); }
+    if (e.key === "ArrowLeft") { go(at - 1, true); peek(); }
+  };
+  show.cleanup = () => {
+    token++;
+    clearTimeout(timer);
+    clearTimeout(hideTimer);
+    lock?.release?.().catch(() => {});
+    document.removeEventListener("visibilitychange", onVisible);
+    setTimeout(() => made.forEach((u) => URL.revokeObjectURL(u)), 1000);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  };
+  show.showModal();
+  history.pushState({ yimsShow: true }, "");
+  // 컴퓨터·안드로이드는 전체 화면으로(아이폰은 지원하지 않아 그대로), 화면이 꺼지지 않게
+  if (!matchMedia("(pointer: coarse)").matches || !/iP(hone|ad|od)/.test(navigator.userAgent)) document.documentElement.requestFullscreen?.().catch(() => {});
+  awake();
+  document.addEventListener("visibilitychange", onVisible);
+  peek();
+  go(0, true);
+}
+show.oncancel = (e) => {
+  e.preventDefault();
+  show.close();
+};
+show.onclose = () => {
+  const byBack = showByBack;
+  showByBack = false;
+  show.cleanup?.();
+  show.cleanup = null;
+  show.replaceChildren();
+  show.className = "";
+  if (!byBack && history.state?.yimsShow) {
+    backPending = true;
+    history.back();
+  }
+};
+
 const commentName = () => (demo ? "나" : me.profile?.name || "");
 function popup(title, body) {
   cleanup();
@@ -368,7 +535,12 @@ addEventListener("popstate", () => {
   if (backPending) {
     backPending = false;
     // 되돌아가는 사이에 새 창이 열렸으면 기록을 다시 남겨요.
-    if (backClose && !zoom.open) history.pushState({ yimsLayer: true }, "");
+    if (backClose && !zoom.open && !show.open) history.pushState({ yimsLayer: true }, "");
+    return;
+  }
+  if (show.open) {
+    showByBack = true;
+    show.close();
     return;
   }
   if (zoom.open) {
@@ -1546,6 +1718,7 @@ async function profileAdmin(flash = "") {
 }
 function attach() {
   $("#home").onclick = reset;
+  $("#slideshow").onclick = slideshow;
   $("#upload").onclick = () => (canWrite() ? upload() : notify(lockedMessage()));
   pendingBar();
   paintMe();

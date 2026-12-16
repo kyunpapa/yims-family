@@ -22,8 +22,8 @@
       crossorigin
       href="./PretendardVariable.woff2"
     />
-    <link rel="stylesheet" href="./style.css?v=appr1" />
-    <script type="module" src="./app.js?v=appr1"></script>
+    <link rel="stylesheet" href="./style.css?v=show1" />
+    <script type="module" src="./app.js?v=show1"></script>
   </head>
   <body class="loading">
     <header>
@@ -62,6 +62,10 @@
       <div class="toolbar">
         <nav aria-label="사진 분류" id="categories"></nav>
         <div class="tools">
+          <button id="slideshow" title="모든 사진을 차례로 크게 보기">
+            <i data-icon="play"></i>슬라이드쇼
+          </button>
+          <span class="line"></span>
           <button id="favorites" aria-pressed="false">
             <i data-icon="heart"></i>좋아요
           </button>
@@ -86,6 +90,7 @@
     </main>
     <dialog id="modal"></dialog>
     <dialog id="zoom" aria-label="사진 크게 보기"></dialog>
+    <dialog id="show" aria-label="슬라이드쇼"></dialog>
     <div id="toast" role="status" hidden></div>
   </body>
 </html>
