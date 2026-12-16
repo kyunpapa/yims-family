@@ -1239,3 +1239,8 @@ button.like-total { cursor: pointer; }
 /* 선택 박스 안 글자는 가운데 정렬 */
 .choice, .person { justify-items: center; justify-content: stretch; text-align: center; }
 .choice > *, .person > * { width: 100%; text-align: center; }
+
+/* 분류 줄 양끝 흐림: 더 있다는 표시 */
+#categories.fade-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
+#categories.fade-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+#categories.fade-left.fade-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 56px), transparent); }

@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=search1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=fade1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -222,6 +222,13 @@ function reset() {
   $("#categories").scrollLeft = 0;
   render();
 }
+// 분류 버튼이 화면 밖으로 이어지면 그쪽 끝을 흐리게 해서 옆으로 밀 수 있다는 걸 보여 줍니다.
+function navFade() {
+  const nav = $("#categories");
+  const more = nav.scrollWidth - nav.clientWidth - nav.scrollLeft;
+  nav.classList.toggle("fade-right", more > 2);
+  nav.classList.toggle("fade-left", nav.scrollLeft > 2);
+}
 function render() {
   const terms = search.value.toLowerCase().trim().split(/\s+/);
   shown = photos
@@ -262,6 +269,7 @@ function render() {
         "</button>",
     )
     .join("");
+  requestAnimationFrame(navFade);
   $("#favorites").setAttribute("aria-pressed", liked);
   $("#sort span").textContent = sorts[sort];
   $("#clear").hidden = !search.value;
@@ -1241,6 +1249,8 @@ function attach() {
     if (btn) meAction(btn.dataset.act, btn);
   };
   document.body.classList.toggle("admin", admin);
+  $("#categories").onscroll = navFade;
+  addEventListener("resize", navFade);
   $("#categories").onclick = (e) => {
     const btn = e.target.closest("button");
     if (!btn) return;
