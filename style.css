@@ -1219,3 +1219,14 @@ button.like-total { cursor: pointer; }
   #me { padding-right: 6px; }
   .me-name { max-width: 3.5em; }
 }
+
+/* 입장 화면: 배너 사진 없이 한 장짜리 카드, 명단은 페이지째로 스크롤 */
+.entry-photo { display: none; }
+.entry #empty { grid-template-columns: 1fr; max-width: 500px; margin: clamp(20px, 6vh, 64px) auto; }
+.entry-panel { padding: clamp(30px, 4vw, 48px); }
+.roster { max-height: none; overflow: visible; }
+@media (max-width: 760px) {
+  .entry #empty { margin: 12px auto 28px; }
+  .entry-panel { padding: 28px 22px 30px; }
+}
+.profile-panel .archive-title { display: none; }

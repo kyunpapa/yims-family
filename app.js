@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=me1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=entry1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -1007,7 +1007,7 @@ function entryPanel(inner) {
   board.replaceChildren();
   empty.hidden = false;
   empty.innerHTML =
-    '<div class="entry-photo" aria-hidden="true"></div><div class="entry-panel profile-panel">' +
+    '<div class="entry-panel profile-panel">' +
     '<h1 class="archive-title">임가(任家)의 기록</h1>' + inner + "</div>";
   return empty.querySelector(".entry-panel");
 }
@@ -1330,7 +1330,7 @@ async function load() {
     board.replaceChildren();
     empty.hidden = false;
     empty.innerHTML =
-      '<div class="entry-photo" aria-hidden="true"></div><div class="entry-panel">' +
+      '<div class="entry-panel">' +
       '<h1 class="archive-title">임가(任家)의 기록</h1>' +
       "<h3>" +
       (error ? "사진첩에 연결하지 못했어요" : "가족 비밀번호") +
