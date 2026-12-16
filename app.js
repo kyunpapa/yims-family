@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=link1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=link2#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -1452,7 +1452,7 @@ function showAlbum() {
 // ---------- 사진 한 장 링크 ----------
 // 주소 끝의 ?p=<게시물ID> 로 그 사진을 바로 엽니다. 열람은 여전히 가족 비밀번호를 통과해야 해요.
 let sharedId = new URLSearchParams(location.search).get("p");
-if (sharedId && !/^[0-9a-f-]{36}$/i.test(sharedId)) sharedId = null;
+if (sharedId && !/^[\w-]{1,64}$/.test(sharedId)) sharedId = null;
 function openShared() {
   if (!sharedId) return;
   const id = sharedId;
