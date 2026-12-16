@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=link2#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=entry2#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -1389,9 +1389,12 @@ async function load() {
       (error
         ? "잠시 후 다시 시도해 주세요."
         : "가족에게 받은 여섯 자리 비밀번호를 입력해 주세요.") +
-      '</p><button class="secondary">' +
-      (error ? "다시 시도" : "예시 사진 둘러보기") +
-      "</button></div>";
+      "</p>" +
+      // 가족은 비밀번호만 넣으면 돼요. 예시 보기는 헷갈리지 않게 작은 글자 링크로 둡니다.
+      (error
+        ? '<button class="secondary" id="entryAlt">다시 시도</button>'
+        : '<button type="button" class="text-button demo-link" id="entryAlt">가족이 아니신가요? 예시 사진만 둘러보기</button>') +
+      "</div>";
     if (!error) {
       const form = document.createElement("form");
       form.className = "join";
@@ -1421,10 +1424,10 @@ async function load() {
         }
         submit.disabled = false;
       };
-      empty.querySelector(".secondary").before(form);
+      empty.querySelector("#entryAlt").before(form);
       if (invite) empty.querySelector("p").textContent = "비밀번호가 틀렸거나 변경됐어요. 여러 번 실패하면 10분 후 다시 시도해 주세요.";
     }
-    $("#empty .entry-panel > button").onclick = () => {
+    $("#entryAlt").onclick = () => {
       if (!error) location.hash = "demo";
       location.reload();
     };

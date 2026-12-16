@@ -1280,3 +1280,6 @@ nav button { height: 44px; }
   #me .avatar { width: 32px; height: 32px; }
   #meMenu { top: 52px; }
 }
+
+/* 입장 화면: 예시 보기는 작은 글자 링크 */
+.entry-panel .demo-link { display: block; width: 100%; min-height: 44px; margin-top: 6px; text-align: center; font-size: 14px; color: var(--muted); }
