@@ -1,11 +1,11 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js?v=family3";
-import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=link1";
+import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, checkApproval, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=appr1";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=motion1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=appr1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -76,7 +76,7 @@ function exclusiveAll(form) {
 }
 const lockedMessage = () =>
   me.pending
-    ? "‘" + me.pending.name + "’ 프로필 승인을 기다리는 중이에요. 관리자 확인 코드를 넣으면 쓸 수 있어요."
+    ? "‘" + me.pending.name + "’ 프로필 승인을 기다리는 중이에요. 관리자가 승인하면 바로 쓸 수 있어요."
     : "프로필을 고른 뒤에 쓸 수 있어요.";
 const nameKey = (v) => String(v || "").normalize("NFKC").replace(/[\s\u200B-\u200D\uFEFF]+/g, "").toLowerCase();
 const sorts = ["최신순", "촬영일 최신순", "촬영일 오래된순"];
@@ -115,7 +115,7 @@ const canRemoveComment = (c) => c.id != null && (admin || (!!mineId() && c.profi
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const nativeClose = HTMLDialogElement.prototype.close;
 // 창을 닫을 때 짧게 사라지는 모습을 보여 준 뒤 실제로 닫아요.
-function softClose(dlg, ms = 190, before) {
+function softClose(dlg, ms = 160, before) {
   if (!dlg.open || dlg.closeTimer) return;
   if (calm()) return nativeClose.call(dlg);
   before?.();
@@ -794,8 +794,12 @@ function showPhoto(i) {
     modal.querySelector(".slide-count").textContent = n + 1 + " / " + imgs.length;
     modal.querySelectorAll("[data-dot]").forEach((d) => d.setAttribute("aria-current", Number(d.dataset.dot) === n));
   }
+  // 버튼·키로 넘길 때는 스크롤이 목표 장에 닿을 때까지 중간 위치를 무시해요.
+  let target = null;
+  carousel.addEventListener("pointerdown", () => (target = null));
   slideTo = (n) => {
     if (n < 0 || n >= imgs.length) return false;
+    target = n;
     carousel.scrollTo({ left: n * carousel.clientWidth, behavior: "smooth" });
     show(n);
     return true;
@@ -805,6 +809,10 @@ function showPhoto(i) {
     settle = setTimeout(() => {
       if (!carousel.isConnected || !carousel.clientWidth) return;
       const n = Math.min(imgs.length - 1, Math.max(0, Math.round(carousel.scrollLeft / carousel.clientWidth)));
+      if (target !== null) {
+        if (n !== target) return;
+        target = null;
+      }
       if (n !== current) show(n);
     }, 60);
   });
@@ -1406,7 +1414,7 @@ function confirmPerson(state, person, keep) {
       "<p>" + households[state.household - 1] + " · " + esc(rosterMeta(person)) + "</p>" +
       (needsApproval
         ? '<p class="notice">' + (first ? "이 이름은 이미 다른 기기에서 쓰고 있어요. 본인이 맞으면 " : "") +
-          "관리자에게 승인 요청을 보내요. 승인 코드를 받기 전까지는 사진을 보기만 할 수 있어요.</p>"
+          "관리자에게 승인 요청을 보내요. 관리자가 승인하면 바로 쓸 수 있고, 그 전에는 사진을 보기만 할 수 있어요.</p>"
         : "") +
       '<div class="error" role="alert"></div>' +
       '<button type="button" class="primary" data-yes>' + (needsApproval ? "승인 요청 보내기" : "네, 저예요") + "</button>" +
@@ -1445,29 +1453,38 @@ async function switchProfile() {
     location.reload();
   }
 }
+let approvalTimer = 0;
 function pendingBar() {
   const bar = $("#pending");
   bar.hidden = demo || !me.pending;
+  clearInterval(approvalTimer);
   if (bar.hidden) return;
   bar.innerHTML =
-    "<p><b>‘" + esc(me.pending.name) + "’ 프로필 승인 대기 중</b>관리자에게 이 기기 번호 <span class=\"ticket\">" + esc(me.pending.ticket || "") + "</span>를 알려 주고, 받은 6자리 확인 코드를 넣으면 사진 올리기·댓글·하트를 쓸 수 있어요.</p>" +
-    '<form><input name="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required placeholder="확인 코드 6자리" aria-label="확인 코드"><button class="primary">확인</button></form>' +
-    '<button type="button" class="text-button" id="pendingSwitch">다른 이름 고르기</button><p class="error" role="alert"></p>';
-  const form = bar.querySelector("form");
+    "<p><b>‘" + esc(me.pending.name) + "’ 프로필 승인 대기 중</b>관리자가 승인하면 자동으로 사진 올리기·댓글·하트가 열려요. 이 화면을 그대로 두셔도 돼요." +
+    ' <span class="pending-ticket">기기 번호 <span class="ticket">' + esc(me.pending.ticket || "") + "</span></span></p>" +
+    '<button type="button" class="text-button" id="pendingSwitch">다른 이름 고르기</button>';
   bar.querySelector("#pendingSwitch").onclick = switchProfile;
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    const button = form.querySelector("button");
-    button.disabled = true;
+  // 10초마다, 그리고 앱으로 돌아올 때마다 승인됐는지 조용히 확인해요.
+  let checking = false;
+  const check = async () => {
+    if (checking || document.hidden || !me.pending) return;
+    checking = true;
     try {
-      await confirmCode(form.elements.code.value.trim());
-      location.reload();
-    } catch (err) {
-      bar.querySelector(".error").textContent = err.message;
-      button.disabled = false;
-      form.elements.code.select();
+      const state = await checkApproval();
+      if (state === "approved") {
+        clearInterval(approvalTimer);
+        sessionStorage.setItem("yims-family:approved", me.pending.name);
+        location.reload();
+      } else if (state === "gone") {
+        clearInterval(approvalTimer);
+        location.reload();
+      }
+    } finally {
+      checking = false;
     }
   };
+  approvalTimer = setInterval(check, 10000);
+  document.onvisibilitychange = check;
 }
 async function profileAdmin(flash = "") {
   popup("프로필 관리", '<p class="hint">불러오는 중이에요…</p>');
@@ -1484,8 +1501,8 @@ async function profileAdmin(flash = "") {
   const pending = data.pending.length
     ? data.pending.map((d) =>
         '<li class="admin-row"><div><b>' + esc(d.name) + ' <span class="ticket">' + esc(d.ticket) + "</span></b> <small>" + households[d.household - 1] + " · 기기 번호 " + esc(d.ticket) + "</small><small>" +
-        esc(d.label || "기기") + " · " + time(d.requested_at) + " 요청" + (d.code_active ? " · 코드 발급됨(" + time(d.code_expires_at) + "까지)" : "") +
-        '</small></div><div class="row"><button class="primary small" data-approve="' + d.device + '" data-ticket="' + esc(d.ticket) + '" data-name="' + esc(d.name) + '">승인 코드</button>' +
+        esc(d.label || "기기") + " · " + time(d.requested_at) + " 요청" +
+        '</small></div><div class="row"><button class="primary small" data-approve="' + d.device + '" data-ticket="' + esc(d.ticket) + '" data-name="' + esc(d.name) + '">승인</button>' +
         '<button class="secondary small" data-reject="' + d.device + '">거절</button></div></li>').join("")
     : '<li class="admin-empty">승인 대기 중인 기기가 없어요.</li>';
   const groups = householdOrder.map((n) => {
@@ -1518,10 +1535,8 @@ async function profileAdmin(flash = "") {
       notify("처리하지 못했어요. 다시 시도해 주세요.");
     }
   };
-  modal.querySelectorAll("[data-approve]").forEach((b) => (b.onclick = () => act(b, async () => {
-    const code = await adminApprove(b.dataset.approve);
-    return '<b>' + code.replace(/(\d{3})(\d{3})/, "$1 $2") + "</b><span>‘" + esc(b.dataset.name) + "’ 님 폰(기기 번호 " + esc(b.dataset.ticket) + ")의 승인 대기 칸에 15분 안에 입력하도록 알려 주세요. 그 기기에서 한 번만 쓸 수 있어요.</span>";
-  })));
+  // 승인 한 번이면 끝: 그 기기가 바로 그 이름으로 열려요(접속자 화면은 몇 초 안에 알아서 바뀜).
+  modal.querySelectorAll("[data-approve]").forEach((b) => (b.onclick = () => act(b, () => adminApprove(b.dataset.approve).then(() => {}), "‘" + b.dataset.name + "’ 님 기기를 승인했어요")));
   modal.querySelectorAll("[data-reject]").forEach((b) => { b.dataset.risky = "1"; b.onclick = () => act(b, () => adminReject(b.dataset.reject), "요청을 거절했어요"); });
   modal.querySelectorAll("[data-disconnect]").forEach((b) => { b.dataset.risky = "1"; b.onclick = () => act(b, () => adminDisconnect(b.dataset.disconnect), "기기 연결을 끊었어요"); });
   modal.querySelectorAll("[data-active]").forEach((b) => {
@@ -1684,6 +1699,11 @@ async function load() {
   showAlbum();
 }
 function showAlbum() {
+  const approved = sessionStorage.getItem("yims-family:approved");
+  if (approved) {
+    sessionStorage.removeItem("yims-family:approved");
+    setTimeout(() => notify("승인됐어요! 이제 사진 올리기·댓글·하트를 쓸 수 있어요"), 300);
+  }
   document.body.classList.remove("entry");
   document.querySelectorAll(".head>*:not(#home),.toolbar").forEach((el) => (el.hidden = false));
   $("#demo").hidden = !demo;

@@ -1304,8 +1304,8 @@ nav button { height: 44px; }
 @keyframes heart-pop { 0% { transform: scale(1); } 35% { transform: scale(1.32); } 65% { transform: scale(.92); } 100% { transform: scale(1); } }
 #modal[open] { animation: sheet-in .3s cubic-bezier(.2,.8,.2,1); }
 #modal[open]::backdrop { animation: fade-in .3s ease-out; }
-#modal.closing { animation: sheet-out .19s ease-in forwards; }
-#modal.closing::backdrop { animation: fade-out .19s ease-in forwards; }
+#modal.closing { animation: sheet-out .16s ease-in forwards; }
+#modal.closing::backdrop { animation: fade-out .16s ease-in forwards; }
 #meMenu:not([hidden]), .sort .menu:not([hidden]) { animation: menu-in .16s ease-out; transform-origin: top right; }
 .love.pop .icon, .like-detail.pop .icon { animation: heart-pop .42s cubic-bezier(.2,.8,.2,1); }
 .photo .view img[data-id] { opacity: 0; transition: opacity .4s ease-out, transform .4s; }
@@ -1321,3 +1321,4 @@ nav button { height: 44px; }
   *, *::backdrop { animation: none !important; }
   .photo .view img[data-id] { opacity: 1; }
 }
+#pending .pending-ticket { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; }

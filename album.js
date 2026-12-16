@@ -191,12 +191,13 @@ export async function chooseProfile(kind, target, keep) {
 export function continueAsMe() {
   sessionStorage.setItem(profileOkKey, "yes");
 }
-export async function confirmCode(code) {
-  const device = readDevice();
-  const { data, error } = await db.rpc("family_confirm_device", { secret: device?.secret, code });
-  if (error) throw Error(/code_expired/.test(error.message) ? "코드가 만료됐거나 아직 발급되지 않았어요. 관리자에게 다시 받아 주세요." : "확인하지 못했어요. 다시 시도해 주세요.");
-  if (data.error) throw Error("코드가 맞지 않아요." + (data.left ? " (" + data.left + "번 더 시도할 수 있어요)" : " 관리자에게 새 코드를 받아 주세요."));
-  return data;
+// 승인 대기 중인 기기: 관리자가 승인했는지 확인합니다. "approved" | "pending" | "gone"(거절·연결 끊김)
+export async function checkApproval() {
+  const { data, error } = await db.rpc("family_profile_state");
+  if (error || !data) return "pending";
+  if (data.profile) return "approved";
+  if (data.pending) return "pending";
+  return "gone";
 }
 export async function forgetProfile() {
   const device = readDevice();
