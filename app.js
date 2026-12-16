@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=center1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=search1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -230,7 +230,6 @@ function render() {
         return false;
       if (filters.year && !p.taken?.startsWith(filters.year)) return false;
       if (filters.place && p.place !== filters.place) return false;
-      if (filters.people && !names(p).includes(filters.people)) return false;
       if (filters.household === "none" ? groupsOf(p).length : filters.household && !groupsOf(p).includes(Number(filters.household))) return false;
       const text = [
         p.title,
@@ -553,11 +552,6 @@ function showPhoto(i) {
     }
   };
 }
-const names = (p) =>
-  (p.people || "")
-    .split(/[,，]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
 function filterDialog() {
   const select = (key, label, values) =>
     "<label>" +
@@ -592,7 +586,6 @@ function filterDialog() {
           .reverse(),
       ) +
       select("place", "장소", photos.map((p) => p.place).sort()) +
-      (photos.some((p) => names(p).length) ? select("people", "인물", photos.flatMap(names).sort()) : "") +
       '<div class="row"><button type="button" class="secondary" id="reset">초기화</button><button class="primary">적용하기</button></div></form>',
   );
   $("#reset").onclick = () =>
@@ -912,9 +905,6 @@ function editPhoto(p) {
       '<label>장소<input name="place" maxlength="80" value="' +
       esc(p.place) +
       '"></label>' +
-      '<label>인물<input name="people" maxlength="200" placeholder="엄마, 아빠, 지우" value="' +
-      esc(p.people) +
-      '"></label>' +
       '<div class="error" role="alert"></div><div class="row actions-row"><button type="button" class="secondary" id="back">취소</button><button class="primary">저장</button></div></form>',
   );
   const form = modal.querySelector("form");
@@ -932,7 +922,6 @@ function editPhoto(p) {
       households: picked.length ? picked : null,
       taken: data.taken.trim(),
       place: data.place.trim(),
-      people: data.people.trim(),
     };
     if (!fields.title) return (error.textContent = "제목을 입력해 주세요.");
     if (!validDate(fields.taken))
