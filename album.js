@@ -32,7 +32,8 @@ window.addEventListener("storage", (event) => {
   if (event.key === memoryKey && !event.newValue && !demo && invite) lockAlbum();
 });
 if (fragment) {
-  history.replaceState(null, "", location.pathname);
+  // 초대 키만 주소에서 지우고, 사진 링크(?p=)는 남겨 둡니다.
+  history.replaceState(null, "", location.pathname + location.search);
   sessionStorage.setItem("family-invite", fragment);
 }
 let db, bucket, client;

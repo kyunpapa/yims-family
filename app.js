@@ -1,11 +1,11 @@
 import { invitationName, invitationToken } from "./invitation.js";
 import { categories, drawing } from "./art.js";
 import { unlock } from "./unlock.js?v=family3";
-import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=own1";
+import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComments, saveComment, demo, invite, admin, adminLogin, adminLogout, updatePhoto, deletePhoto, deleteComment, me, canWrite, profileName, getRoster, chooseProfile, continueAsMe, confirmCode, forgetProfile, loadLikes, setLike, adminOverview, adminApprove, adminReject, adminDisconnect, adminSetActive } from "./album.js?v=link1";
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=own1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=link1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -437,6 +437,8 @@ function showPhoto(i) {
       loved(p) +
       '">' +
       icon("heart") +
+      '</button><button id="sharePhoto" class="round" aria-label="이 사진 링크 공유" title="이 사진 링크 공유">' +
+      icon("link") +
       '</button><button id="download" class="round" aria-label="원본 다운로드" title="원본 다운로드">' +
       icon("download") +
       "</button>" +
@@ -576,6 +578,7 @@ function showPhoto(i) {
   modal.querySelectorAll("[data-dot]").forEach((d) => (d.onclick = () => slideTo(Number(d.dataset.dot))));
   slideAt = () => current;
   show(0);
+  $("#sharePhoto").onclick = () => sharePhoto(p);
   $("#download").onclick = async () => {
     const n = current;
     const href = await original(n);
@@ -1444,6 +1447,38 @@ function showAlbum() {
   $("#demo").hidden = !demo;
   attach();
   reset();
+  openShared();
+}
+// ---------- 사진 한 장 링크 ----------
+// 주소 끝의 ?p=<게시물ID> 로 그 사진을 바로 엽니다. 열람은 여전히 가족 비밀번호를 통과해야 해요.
+let sharedId = new URLSearchParams(location.search).get("p");
+if (sharedId && !/^[0-9a-f-]{36}$/i.test(sharedId)) sharedId = null;
+function openShared() {
+  if (!sharedId) return;
+  const id = sharedId;
+  sharedId = null;
+  history.replaceState(history.state, "", location.pathname + location.hash);
+  const i = shown.findIndex((p) => p.id === id);
+  if (i >= 0) showPhoto(i);
+  else notify("공유된 사진을 찾을 수 없어요. 지워졌을 수 있어요");
+}
+async function sharePhoto(p) {
+  const url = location.origin + location.pathname + "?p=" + p.id + (demo ? "#demo" : "");
+  // 휴대폰에서는 공유 창(카카오톡 등)을, 컴퓨터에서는 주소 복사를 씁니다.
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try {
+      await navigator.share({ title: "임가(任家)의 기록 · " + p.title, url });
+      return;
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    notify("사진 링크를 복사했어요. 단톡방에 붙여 넣어 보내세요");
+  } catch {
+    prompt("이 링크를 복사해 보내세요", url);
+  }
 }
 window.onhashchange = () => location.reload();
 load();
