@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=date1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=big1#' +
   n +
   '"/></svg>';
 const esc = (v) =>
@@ -106,6 +106,7 @@ const notify = (message) => {
 document
   .querySelectorAll("[data-icon]")
   .forEach((el) => (el.outerHTML = icon(el.dataset.icon)));
+const commentName = () => (demo ? "나" : me.profile?.name || "");
 function popup(title, body) {
   cleanup();
   cleanup = () => {};
@@ -121,12 +122,52 @@ function popup(title, body) {
   modal.querySelector(".close").onclick = () => {
     if (!busy) modal.close();
   };
-  if (!modal.open) modal.showModal();
+  if (!modal.open) {
+    modal.showModal();
+    holdBack(() => modal.close(), () => busy);
+  }
 }
+// 휴대폰 '뒤로 가기'로 열린 창만 닫히게, 창을 열 때 기록을 하나 남겨 둡니다.
+let backClose = null,
+  backBusy = () => false,
+  backPending = false,
+  releaseTimer = 0;
+function holdBack(close, isBusy = () => false) {
+  // 창을 닫자마자 다른 창을 여는 경우(메뉴 → 가족 초대)에는 기록을 그대로 다시 씁니다.
+  clearTimeout(releaseTimer);
+  if (!history.state?.yimsLayer) history.pushState({ yimsLayer: true }, "");
+  backClose = close;
+  backBusy = isBusy;
+}
+function releaseBack() {
+  backClose = null;
+  clearTimeout(releaseTimer);
+  releaseTimer = setTimeout(() => {
+    if (backClose || !history.state?.yimsLayer) return;
+    backPending = true;
+    history.back();
+  });
+}
+// 새로고침으로 떠나는 중이면 되돌리기를 하지 않아요(새로고침이 끊기지 않게).
+addEventListener("beforeunload", () => clearTimeout(releaseTimer));
+addEventListener("popstate", () => {
+  if (backPending) {
+    backPending = false;
+    // 되돌아가는 사이에 새 창이 열렸으면 기록을 다시 남겨요.
+    if (backClose) history.pushState({ yimsLayer: true }, "");
+    return;
+  }
+  if (!backClose) return;
+  if (backBusy()) return void history.pushState({ yimsLayer: true }, "");
+  const close = backClose;
+  backClose = null;
+  close();
+});
 modal.oncancel = (e) => {
   if (busy) e.preventDefault();
 };
 modal.onclose = () => {
+  releaseBack();
   cleanup();
   cleanup = () => {};
   modal.replaceChildren();
@@ -419,20 +460,18 @@ function showPhoto(i) {
         : '<p class="byline">올린 사람 · ' +
           (p.uploaded_by ? esc(profileName(p.uploaded_by) ?? "알 수 없음") : '<span class="none">기록 없음</span>') +
           "</p>") +
-      '</div></div><section class="comments"><h3>댓글</h3><div class="comment-list" aria-live="polite">댓글을 불러오는 중이에요.</div>' + (canWrite() ? '<form class="comment-form"><label>이름<input name="author" maxlength="30" required autocomplete="name"></label><label>댓글<textarea name="body" maxlength="1000" required rows="3"></textarea></label><button class="primary" type="submit">댓글 남기기</button><p class="comment-error" role="status"></p></form>' : '<p class="comment-locked">' + esc(lockedMessage()) + "</p>") + "</section>",
+      '</div></div><section class="comments"><h3>댓글</h3><div class="comment-list" aria-live="polite">댓글을 불러오는 중이에요.</div>' + (canWrite() ? '<form class="comment-form"><span class="avatar" aria-hidden="true">' + esc(commentName().slice(0, 1)) + '</span><textarea name="body" maxlength="1000" required rows="1" aria-label="' + esc(commentName()) + ' 이름으로 댓글 달기" placeholder="댓글 달기…"></textarea><button class="primary" type="submit">게시</button><p class="comment-error" role="status"></p></form>' : '<p class="comment-locked">' + esc(lockedMessage()) + "</p>") + "</section>",
   );
   bindLikes();
   const section = modal.querySelector(".comments");
   const list = section.querySelector(".comment-list");
   const form = section.querySelector("form");
-  const author = form?.elements.author;
-  if (author && demo) author.value = localStorage.getItem("family-comment-author") || "";
-  else if (author) {
-    // 실제 모드: 이름은 프로필에서 오고 바꿀 수 없습니다.
-    author.value = me.profile.name;
-    author.readOnly = true;
-    author.classList.add("locked");
-  }
+  // 작성자는 지금 프로필 이름으로 정해져요(서버도 다시 채웁니다). 입력칸은 글이 길어지면 늘어나요.
+  const field = form?.elements.body;
+  if (field) field.oninput = () => {
+    field.style.height = "auto";
+    field.style.height = Math.min(field.scrollHeight + 2, 160) + "px";
+  };
   async function refreshComments() {
     try {
       const comments = await getComments(p.id);
@@ -467,7 +506,7 @@ function showPhoto(i) {
   }
   if (form) form.onsubmit = async event => {
     event.preventDefault();
-    const name = author.value.trim();
+    const name = commentName();
     const body = form.elements.body.value.trim();
     if (!name || !body) return;
     const button = form.querySelector("button");
@@ -475,8 +514,8 @@ function showPhoto(i) {
     form.querySelector(".comment-error").textContent = "";
     try {
       await saveComment(p.id, name, body);
-      if (demo) localStorage.setItem("family-comment-author", name);
       form.elements.body.value = "";
+      form.elements.body.style.height = "";
       await refreshComments();
     } catch {
       form.querySelector(".comment-error").textContent = "댓글을 저장하지 못했어요. 다시 시도해 주세요.";
@@ -848,9 +887,11 @@ function paintMe() {
 }
 function meMenu(show) {
   const menu = $("#meMenu");
+  const was = !menu.hidden;
   menu.hidden = !show;
   $("#me").setAttribute("aria-expanded", show);
-  if (!show) return;
+  if (!show) return void (was && releaseBack());
+  if (!was) holdBack(() => meMenu(false));
   const st = meState();
   const item = (act, ico, label, cls = "") =>
     '<button type="button" role="menuitem" data-act="' + act + '"' + (cls ? ' class="' + cls + '"' : "") + ">" + icon(ico) + "<span>" + label + "</span></button>";
