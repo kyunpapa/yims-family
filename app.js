@@ -5,7 +5,7 @@ import { enterAlbum, lockAlbum, openAlbum, savePost, getFile, imagesOf, getComme
 
 const $ = (s) => document.querySelector(s);
 const icon = (n) =>
-  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=keep1#' +
+  '<svg class="icon" aria-hidden="true"><use href="./icons.svg?v=center1#' +
   n +
   '"/></svg>';
 const esc = (v) =>

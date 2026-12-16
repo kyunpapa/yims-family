@@ -1236,3 +1236,6 @@ button.like-total { cursor: pointer; }
 #empty .remember input { width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
 #empty .remember span { display: grid; gap: 2px; text-align: left; }
 #empty .remember small { font-size: 13px; color: var(--muted); font-weight: 400; }
+/* 선택 박스 안 글자는 가운데 정렬 */
+.choice, .person { justify-items: center; justify-content: stretch; text-align: center; }
+.choice > *, .person > * { width: 100%; text-align: center; }
