@@ -1352,3 +1352,33 @@ nav button { height: 44px; }
 @media (prefers-reduced-motion: reduce) {
   .show-img.drift-a, .show-img.drift-b { animation: none; }
 }
+
+/* Mobile album header: keep large tap targets and wrap on narrow screens. */
+@media (max-width: 760px) {
+  .head { column-gap: 8px; row-gap: 12px; }
+  .head #home {
+    flex: none;
+    padding: 0;
+    white-space: nowrap;
+    font-size: clamp(17px, 4.65vw, 20px);
+    letter-spacing: 0;
+  }
+  .head .actions { margin-left: auto; gap: 9px; flex: none; }
+  .head #me, .head #upload {
+    min-height: 44px;
+    height: auto;
+    padding: 0 10px;
+    gap: 4px;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .head #me .avatar { display: none; }
+  .head #me .me-name { max-width: 3.2em; }
+  .head #me.pending { border-color: #bd8539; background: #fff4dd; }
+  .head #me.admin { border-color: #aa7950; }
+  .head .search { flex: 0 0 100%; }
+}
+@media (max-width: 389px) {
+  .head #me, .head #upload { padding-inline: 7px; }
+  .head .actions { gap: 8px; }
+}
