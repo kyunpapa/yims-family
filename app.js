@@ -1330,7 +1330,7 @@ function meMenu(show) {
       : item("switch", "arrow-left-right", "다른 이름으로 바꾸기") +
         "<hr>" +
         (admin
-          ? item("profiles", "shield-check", "프로필 관리") + item("adminOff", "lock-keyhole", "관리자 모드 끄기")
+          ? item("profiles", "shield-check", "프로필 관리 · 저장 공간") + item("adminOff", "lock-keyhole", "관리자 모드 끄기")
           : item("adminLogin", "shield-check", "관리자 로그인")) +
         "<hr>" +
         item("logout", "log-out", "이 기기에서 로그아웃", "danger"));
@@ -1658,8 +1658,24 @@ function pendingBar() {
   approvalTimer = setInterval(check, 10000);
   document.onvisibilitychange = check;
 }
+function storageMeter(bytes) {
+  const limit = 1_000_000_000; // Album estimate, excluding other projects sharing the plan
+  const refresh = '<button type="button" class="text-button" id="refreshStorage">새로고침</button>';
+  if (!Number.isSafeInteger(bytes) || bytes < 0) return '<p>저장 용량을 확인할 수 없어요. ' + refresh + '</p>';
+  const percent = bytes / limit * 100;
+  const mb = n => (n / 1e6).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + ' MB';
+  const status = bytes > limit ? mb(bytes - limit) + ' 초과' : '약 ' + mb(limit - bytes) + ' 남음';
+  const color = percent >= 95 ? '#ae3b2e' : percent >= 80 ? '#a25e16' : '#516952';
+  return '<section aria-label="사진 저장 용량" style="margin:16px 0;padding:16px;border-radius:14px;background:rgba(133,107,69,.08);line-height:1.5">' +
+    '<div style="display:flex;align-items:center;justify-content:space-between"><b>사진 저장 공간</b>' + refresh + '</div>' +
+    '<strong style="display:block;margin-top:8px;font-size:20px;color:' + color + '">' + status + '</strong>' +
+    '<div role="meter" aria-label="앨범 사용률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.min(100, percent).toFixed(2) + '" style="height:8px;margin:10px 0;border-radius:8px;background:rgba(100,80,56,.15);overflow:hidden">' +
+    '<div style="height:100%;border-radius:inherit;background:' + color + ';width:' + Math.min(100, percent) + '%"></div></div>' +
+    '<small>' + mb(bytes) + ' / 1 GB 사용 · ' + percent.toFixed(1) + '%</small>' +
+    '<small style="display:block;margin-top:6px;opacity:.8">원본과 미리보기 합계 기준이에요. 다른 프로젝트와 1 GB를 공유해 실제 남은 공간은 더 적을 수 있어요.</small></section>';
+}
 async function profileAdmin(flash = "") {
-  popup("프로필 관리", '<p class="hint">불러오는 중이에요…</p>');
+  popup("프로필 관리 · 저장 공간", '<p class="hint">불러오는 중이에요…</p>');
   modal.classList.add("wide");
   let data;
   try {
@@ -1689,8 +1705,10 @@ async function profileAdmin(flash = "") {
       '</div><button class="secondary small" data-active="' + p.id + '" data-on="' + !p.active + '">' + (p.active ? "비활성화" : "다시 사용") + "</button></li>").join("") + "</ul>";
   }).join("");
   modal.querySelector(".hint").outerHTML =
+    storageMeter(data.storage_bytes) +
     (flash ? '<div class="code-box">' + flash + "</div>" : "") +
     "<h3>승인 대기</h3><ul>" + pending + "</ul><h3>가족 프로필</h3>" + groups;
+  modal.querySelector("#refreshStorage").onclick = () => profileAdmin();
   const act = async (btn, fn, message) => {
     if (btn.dataset.confirm !== "yes" && btn.dataset.risky) {
       btn.dataset.confirm = "yes";
