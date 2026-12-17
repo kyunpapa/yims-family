@@ -1104,6 +1104,212 @@ function share() {
   };
 }
 const types = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+// Recode only entropy symbols of a single baseline JPEG scan. Keep every
+// quantized coefficient and application segment. Skip multi-picture files.
+function compactJPEG(a) {
+  const word = i => a[i] * 256 + a[i + 1];
+  if (word(0) !== 0xffd8) return;
+  const headers = [a.subarray(0, 2)], components = new Map(), tables = new Map(), blocks = [];
+  let p = 2, cols, rows, width, height, mx = 1, my = 1, scan;
+  while (p < a.length) {
+    const start = p, marker = a[p + 1], end = p + 2 + word(p + 2);
+    if (a[p] !== 255 || end > a.length || end < p + 4) return;
+    p += 4;
+    if (marker === 0xda) {
+      if (a[p++] !== 3 || components.size !== 3 || end !== p + 9) return;
+      for (let i = 0; i < 3; i++) {
+        const n = components.get(a[p++]), id = a[p++];
+        if (!n || !tables.has(id >> 4) || !tables.has(16 + (id & 15))) return;
+        for (let j = 0; j < n; j++) blocks.push([tables.get(id >> 4), tables.get(16 + (id & 15))]);
+      }
+      if (a[p] || a[p + 1] !== 63 || a[p + 2]) return;
+      scan = a.subarray(start, end);
+      p = end;
+      break;
+    }
+    if (marker === 0xc4) {
+      while (p < end) {
+        const id = a[p++], decode = [], freq = new Uint32Array(256);
+        if (p + 16 > end || tables.has(id)) return;
+        let index = p + 16, code = 0;
+        for (let len = 1; len <= 16; len++) {
+          const count = a[p++];
+          if (code + count >= 2 ** len || index + count > end) return;
+          for (let j = 0; j < count; j++) decode[(1 << len) + code++] = a[index++];
+          code *= 2;
+        }
+        tables.set(id, { decode, freq });
+        p = index;
+      }
+    } else {
+      if (marker === 0xc0) {
+        if (width || a[p] !== 8 || a[p + 5] !== 3 || end !== p + 15) return;
+        height = word(p + 1); width = word(p + 3);
+        for (let i = p + 6; i < end; i += 3) {
+          const x = a[i + 1] >> 4, y = a[i + 1] & 15;
+          if (!x || !y || x > 4 || y > 4) return;
+          mx = Math.max(mx, x); my = Math.max(my, y);
+          components.set(a[i], x * y);
+        }
+      } else if (marker !== 0xdb && marker !== 0xfe && !(marker >= 0xe0 && marker <= 0xef && marker !== 0xe3)) return;
+      if (marker === 0xe2 && word(p) === 0x4d50) return;
+      headers.push(a.subarray(start, end));
+    }
+    p = end;
+  }
+  if (!scan || !width || !height || width * height > 17000000 || blocks.length > 10) return;
+  cols = Math.ceil(width / (8 * mx)); rows = Math.ceil(height / (8 * my));
+  const output = new Uint8Array(a.length);
+  let used = 0, pending = 0, bits = 0;
+  function write(value, n) {
+    pending = (pending << n) | value;
+    bits += n;
+    while (bits >= 8) {
+      bits -= 8;
+      const b = (pending >>> bits) & 255;
+      output[used++] = b;
+      if (b === 255) output[used++] = 0;
+      if (used >= output.length) throw Error('No saving');
+    }
+  }
+  function pass(emit) {
+    let pos = p, buf = 0, left = 0;
+    function read(n) {
+      while (left < n) {
+        const b = a[pos++];
+        if (b === undefined || (b === 255 && a[pos++] !== 0)) throw Error('Unsupported scan');
+        buf = (buf << 8) | b; left += 8;
+      }
+      left -= n;
+      return (buf >>> left) & ((1 << n) - 1);
+    }
+    function symbol(t) {
+      let key = 1, s;
+      do {
+        if (key >= 65536) throw Error('Invalid code');
+        key = key * 2 + read(1);
+        s = t.decode[key];
+      } while (s === undefined);
+      if (emit) write(t.codes[s], t.lengths[s]);
+      else t.freq[s]++;
+      const size = s & 15, value = read(size);
+      if (emit) write(value, size);
+      return s;
+    }
+    for (let m = 0; m < cols * rows; m++) {
+      for (const [dc, ac] of blocks) {
+        if (symbol(dc) > 11) throw Error('Invalid DC');
+        for (let k = 1; k < 64;) {
+          const s = symbol(ac);
+          if (!s) break;
+          k += (s >> 4) + 1;
+          if (k > 64 || (s & 15) > 10 || (!(s & 15) && s !== 240)) throw Error('Invalid AC');
+        }
+      }
+    }
+    if (pos + 2 !== a.length || word(pos) !== 0xffd9) throw Error('Extra image data');
+  }
+  pass(false);
+  const dht = [];
+  for (const [id, t] of tables) {
+    const symbols = Array.from(t.freq.keys()).filter(s => t.freq[s]);
+    if (!symbols.length) return;
+    const queue = symbols.map(s => ({ weight: t.freq[s], ids: [s] }));
+    queue.push({ weight: 0, ids: [256] }); // Reserve all-ones padding.
+    const depth = new Uint8Array(257);
+    while (queue.length > 1) {
+      queue.sort((a, b) => b.weight - a.weight);
+      const x = queue.pop(), y = queue.pop(), ids = x.ids.concat(y.ids);
+      for (const i of ids) depth[i]++;
+      queue.push({ weight: x.weight + y.weight, ids });
+    }
+    if (Math.max(...depth) > 16) return;
+    const counts = new Uint16Array(16);
+    t.codes = new Uint16Array(256); t.lengths = depth;
+    let code = 0, len = 0;
+    for (const s of symbols.sort((a, b) => depth[a] - depth[b])) {
+      code <<= depth[s] - len; len = depth[s];
+      t.codes[s] = code++;
+      if (++counts[len - 1] > 255) return;
+    }
+    dht.push(id, ...counts, ...symbols);
+  }
+  pass(true);
+  if (bits) write((1 << (8 - bits)) - 1, 8 - bits);
+  const size = dht.length + 2;
+  return new Blob([...headers, Uint8Array.of(255,196,size >> 8,size & 255,...dht), scan, output.subarray(0, used), Uint8Array.of(255,217)], { type: 'image/jpeg' });
+}
+
+// Repack PNG scanlines without converting colors or dropping ancillary chunks.
+async function compactPNG(a) {
+  const v = new DataView(a.buffer);
+  if (v.getUint32(0) !== 0x89504e47 || v.getUint32(4) !== 0x0d0a1a0a) return;
+  let start, stop, done = false;
+  const parts = [];
+  for (let i = 8; i < a.length;) {
+    const n = v.getUint32(i), type = v.getUint32(i + 4), end = i + 12 + n;
+    if (end > a.length || type === 0x6163544c) return;
+    if (type === 0x49444154) {
+      if (stop && stop !== i) return;
+      start ??= i; stop = end;
+      parts.push(a.subarray(i + 8, end - 4));
+    }
+    if (type === 0x49454e44) done = end === a.length;
+    i = end;
+  }
+  if (!start || !done) return;
+  let total = 0;
+  const stream = new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))
+    .pipeThrough(new TransformStream({ transform(chunk, controller) {
+      total += chunk.length;
+      if (total > 72000000) throw Error('Large image');
+      controller.enqueue(chunk);
+    }})).pipeThrough(new CompressionStream('deflate'));
+  const data = new Uint8Array(await new Response(stream).arrayBuffer());
+  if (data.length + 12 >= stop - start) return;
+  const chunk = new Uint8Array(data.length + 12), view = new DataView(chunk.buffer);
+  view.setUint32(0, data.length); view.setUint32(4, 0x49444154); chunk.set(data, 8);
+  let crc = -1;
+  for (let i = 4; i < chunk.length - 4; i++) {
+    crc ^= chunk[i];
+    for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  view.setUint32(chunk.length - 4, ~crc);
+  return new Blob([a.subarray(0, start), chunk, a.subarray(stop)], { type: 'image/png' });
+}
+
+async function optimizePhoto(file, original) {
+  const { width, height } = original;
+  if (file.type === 'image/webp' || width * height > 17000000 || width > 8192) return file;
+  let decoded, canvas;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const result = file.type === 'image/jpeg' ? compactJPEG(bytes) : await compactPNG(bytes);
+    if (!result || !result.size || result.size >= file.size) return file;
+    decoded = await createImageBitmap(result);
+    if (width !== decoded.width || height !== decoded.height) return file;
+    canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = Math.min(128, height);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    function strip(img, y, h) {
+      ctx.clearRect(0, 0, width, h);
+      ctx.drawImage(img, 0, y, width, h, 0, 0, width, h);
+      return new Uint32Array(ctx.getImageData(0, 0, width, h).data.buffer);
+    }
+    for (let y = 0; y < height; y += 128) {
+      const h = Math.min(128, height - y), a = strip(original, y, h), b = strip(decoded, y, h);
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return file;
+    }
+    if (ctx.isContextLost?.()) return file;
+    return new File([result], file.name, { type: file.type, lastModified: file.lastModified });
+  } catch {
+    return file;
+  } finally {
+    decoded?.close();
+    if (canvas) canvas.width = canvas.height = 0;
+  }
+}
+
 async function prepare(file) {
   const image = await createImageBitmap(file);
   const ratio = image.height / image.width;
@@ -1119,19 +1325,20 @@ async function prepare(file) {
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const optimized = await optimizePhoto(file, image);
   image.close();
   const preview = await new Promise((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", 0.86),
   );
   if (!preview) throw Error("사진 변환 실패");
-  return { preview, ratio };
+  return { preview, ratio, optimized };
 }
 function upload() {
   popup(
     "사진 올리기",
     '<form><input type="file" hidden id="files" accept="image/jpeg,image/png,image/webp" multiple><button type="button" class="drop">' +
       icon("image-plus") +
-      "사진 선택 또는 끌어놓기<small>JPG, PNG, WebP · 한 장당 20MB 이하</small></button>" +
+      "사진 선택 또는 끌어놓기<small>JPG, PNG, WebP · 한 장당 20MB 이하</small><small>JPG·PNG는 화질이 같고 용량이 줄 때만 자동 압축해요.</small></button>" +
       '<label>제목<input name="title" maxlength="80" placeholder="예) 제주에서 보낸 여름"></label>' +
       householdPicker([me.profile?.household || Number(filters.household)].filter(Boolean)) +
       '<div class="row"><label>분류<select name="category">' +
@@ -1225,8 +1432,8 @@ function upload() {
       const items = [];
       for (const [n, file] of files.entries()) {
         save.textContent = "사진 준비 중 " + (n + 1) + " / " + count;
-        const { preview, ratio } = await prepare(file);
-        items.push({ file, preview, ratio, ext: types[file.type] });
+        const { preview, ratio, optimized } = await prepare(file);
+        items.push({ file: optimized, preview, ratio, ext: types[file.type] });
       }
       const title =
         data.title.trim() ||
@@ -1244,10 +1451,13 @@ function upload() {
         items,
         (n, total) => (save.textContent = "올리는 중 " + n + " / " + total),
       );
+      const saved = items.reduce((sum, item, i) => sum + files[i].size - item.file.size, 0);
       files = [];
       modal.close();
       await load();
-      notify(count > 1 ? count + "장을 한 게시물로 올렸어요" : "사진을 올렸어요");
+      const message = count > 1 ? count + "장을 한 게시물로 올렸어요" : "사진을 올렸어요";
+      const saving = saved >= 1e6 ? (saved / 1e6).toFixed(2) + " MB" : saved >= 1000 ? (saved / 1000).toFixed(1) + " KB" : saved + " B";
+      notify(message + (saved ? " · 무손실 압축으로 " + saving + " 절약" : " · 원본 유지"));
     } catch {
       error.textContent =
         "저장하지 못했어요. 사진 형식이나 저장 공간, 연결 상태를 확인해 주세요.";
