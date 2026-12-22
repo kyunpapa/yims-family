@@ -4,6 +4,31 @@
 .pager { display: contents; }
 dialog:focus { outline: none; }
 
+/* 로딩: 앨범이 사진을 한 장씩 꺼내요 (컴퓨터·휴대폰 공통) */
+.loading #empty { min-height: 62vh; padding: 0 0 8vh; display: grid; place-content: center; justify-items: center; gap: 14px; animation: fade-in .35s ease-out; }
+.opening { overflow: visible; }
+.opening .album { transform-box: fill-box; transform-origin: 50% 100%; animation: album-hop 1.6s ease-in-out infinite; }
+.opening .pic { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; animation: photo-out 4.8s linear infinite; }
+.opening .one { --r: -8deg; --x: -7px; }
+.opening .two { --r: 7deg; --x: 7px; animation-delay: 1.6s; }
+.opening .three { --r: -4deg; --x: -1px; animation-delay: 3.2s; }
+.opening .eyes { transform-box: fill-box; transform-origin: center; animation: album-eyes 3.2s ease-in-out infinite; }
+@keyframes photo-out {
+  0% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
+  11% { opacity: 1; transform: translate(var(--x), -56px) rotate(var(--r)); animation-timing-function: ease-in-out; }
+  16% { opacity: 1; transform: translate(var(--x), -50px) rotate(var(--r)); }
+  30% { opacity: 1; transform: translate(var(--x), -51px) rotate(var(--r)); animation-timing-function: ease-in; }
+  42% { opacity: 0; transform: translate(calc(var(--x) * 2.2), -86px) rotate(calc(var(--r) * 1.8)); }
+  42.01%, 99.99% { opacity: 0; transform: none; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes album-hop { 0%, 40%, 100% { transform: none; } 7% { transform: scale(1.035, .95); } 18% { transform: scale(.985, 1.03); } 28% { transform: scale(1.008, .993); } }
+@keyframes album-eyes { 0%, 26%, 34%, 100% { transform: translateY(-1.5px); } 30% { transform: translateY(-1.5px) scaleY(.12); } 40%, 48% { transform: none; } }
+/* 동작 줄이기: 사진 한 장을 꺼내 든 모습으로 멈춰 있어요 */
+@media (prefers-reduced-motion: reduce) {
+  .opening .one { opacity: 1; transform: translate(-7px, -50px) rotate(-8deg); }
+}
+
 @media (max-width: 760px) {
   :root {
     --paper: #f5f1e9;
