@@ -1520,6 +1520,7 @@ function upload() {
       const message = count > 1 ? count + "장을 한 게시물로 올렸어요" : "사진을 올렸어요";
       const saving = saved >= 1e6 ? (saved / 1e6).toFixed(2) + " MB" : saved >= 1000 ? (saved / 1000).toFixed(1) + " KB" : saved + " B";
       notify(message + (saved ? " · 무손실 압축으로 " + saving + " 절약" : " · 원본 유지"));
+      if (!document.body.classList.contains("entry")) confetti();
     } catch {
       error.textContent =
         "저장하지 못했어요. 사진 형식이나 저장 공간, 연결 상태를 확인해 주세요.";
@@ -1529,6 +1530,98 @@ function upload() {
       controls.forEach((el) => (el.disabled = false));
     }
   };
+}
+// ---------- 컨페티 ----------
+// 사진을 다 올리면 화면 아래 양쪽에서 색종이·하트·작은 폴라로이드가 터져요. '동작 줄이기'를 켠 분께는 보이지 않아요.
+function confetti() {
+  if (calm()) return;
+  document.querySelector("#confetti")?.remove();
+  const canvas = document.createElement("canvas");
+  const c = canvas.getContext("2d");
+  if (!c) return;
+  canvas.id = "confetti";
+  canvas.setAttribute("aria-hidden", "true");
+  document.body.append(canvas);
+  const w = innerWidth,
+    h = innerHeight,
+    dpr = Math.min(2, devicePixelRatio || 1);
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const colors = ["#e5483b", "#f6b73c", "#7fae7a", "#6fb1d6", "#f29bb0", "#a06f52"];
+  const kinds = ["paper", "paper", "paper", "dot", "heart", "photo"];
+  const reach = Math.sqrt(h * 1500); // 화면 높이의 3/4쯤까지 솟는 속도
+  const bits = Array.from({ length: Math.min(170, 90 + w / 10) }, (_, i) => {
+    const left = i % 2 === 0;
+    const angle = rand(0.95, 1.5);
+    const speed = reach * rand(0.55, 1.08);
+    return {
+      x: left ? -8 : w + 8,
+      y: h * 0.92,
+      vx: Math.cos(angle) * speed * (left ? 1 : -1) * Math.min(1.5, Math.max(0.8, w / 480)),
+      vy: -Math.sin(angle) * speed,
+      wait: i % 4 < 2 ? rand(0, 0.08) : rand(0.28, 0.4), // 두 번에 나눠 펑, 펑
+      turn: rand(0, 6.3),
+      spin: rand(-7, 7),
+      flip: rand(0, 6.3),
+      flap: rand(5, 11),
+      size: rand(7, 12),
+      color: colors[i % colors.length],
+      kind: kinds[Math.floor(Math.random() * kinds.length)],
+    };
+  });
+  const draw = {
+    paper: (s) => c.fillRect(-s / 2, -s * 0.32, s, s * 0.64),
+    dot: (s) => (c.beginPath(), c.arc(0, 0, s * 0.38, 0, 7), c.fill()),
+    heart: (s) => {
+      c.beginPath();
+      c.moveTo(0, s * 0.6);
+      c.bezierCurveTo(-s * 1.1, -s * 0.15, -s * 0.5, -s * 0.85, 0, -s * 0.25);
+      c.bezierCurveTo(s * 0.5, -s * 0.85, s * 1.1, -s * 0.15, 0, s * 0.6);
+      c.fill();
+    },
+    photo: (s) => {
+      const color = c.fillStyle;
+      c.fillStyle = "#fffdf8";
+      c.strokeStyle = "#cbbda9";
+      c.lineWidth = 0.8;
+      c.beginPath();
+      c.rect(-s * 0.75, -s * 0.9, s * 1.5, s * 1.8);
+      c.fill();
+      c.stroke();
+      c.fillStyle = color;
+      c.fillRect(-s * 0.57, -s * 0.72, s * 1.14, s * 1.08);
+    },
+  };
+  const life = 3.4;
+  let last = performance.now(),
+    age = 0;
+  requestAnimationFrame(function frame(now) {
+    const dt = Math.min(0.04, Math.max(0, (now - last) / 1000));
+    last = now;
+    age += dt;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    c.globalAlpha = Math.min(1, Math.max(0, (life - age) / 0.6));
+    for (const b of bits) {
+      if (age < b.wait) continue;
+      b.vx *= 1 - 0.9 * dt;
+      b.vy = Math.min(b.vy + 950 * dt, 260); // 종이처럼 천천히 떨어지게
+      b.x += (b.vx + Math.sin(age * 3 + b.flip) * 22) * dt;
+      b.y += b.vy * dt;
+      b.turn += b.spin * dt;
+      b.flip += b.flap * dt;
+      c.save();
+      c.translate(b.x, b.y);
+      c.rotate(b.kind === "heart" || b.kind === "photo" ? Math.sin(b.turn) * 0.6 : b.turn);
+      if (b.kind === "paper") c.scale(1, Math.cos(b.flip));
+      c.fillStyle = b.kind === "heart" ? "#e5483b" : b.color;
+      draw[b.kind](b.size);
+      c.restore();
+    }
+    if (age < life) requestAnimationFrame(frame);
+    else canvas.remove();
+  });
 }
 function adminDialog() {
   popup(
