@@ -33,7 +33,8 @@
       href="./PretendardVariable.woff2"
     />
     <link rel="stylesheet" href="./style.css?v=bac11d2" />
-    <script type="module" src="./app.js?v=6258c4d"></script>
+    <link rel="stylesheet" href="./mobile.css?v=5b43498" />
+    <script type="module" src="./app.js?v=0ab10eb"></script>
   </head>
   <body class="loading">
     <header>
@@ -54,6 +55,7 @@
           >
             <i data-icon="x"></i></button
         ></label>
+        <h1 id="tabTitle"></h1>
         <div class="actions">
           <div class="me-menu">
             <button id="me" aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu">
@@ -69,6 +71,14 @@
     </header>
     <main class="wrap">
       <div id="pending" role="region" aria-label="프로필 승인 대기" hidden></div>
+      <button id="today" hidden>
+        <img alt="" />
+        <span class="today-text"><b><i data-icon="play"></i>사진 이어보기</b><small></small></span>
+      </button>
+      <section id="familyPick" aria-labelledby="familyTitle">
+        <h2 id="familyTitle">누구네 사진을 볼까요?</h2>
+        <div id="families"></div>
+      </section>
       <div class="toolbar">
         <nav aria-label="사진 분류" id="categories"></nav>
         <div class="tools">
@@ -87,17 +97,26 @@
             <div class="menu" id="options" hidden></div>
           </div>
           <button id="filters" aria-label="상세 필터" title="상세 필터">
-            <i data-icon="sliders-horizontal"></i>
+            <i data-icon="sliders-horizontal"></i><span>연도·장소</span>
           </button>
         </div>
       </div>
       <div id="summary" hidden></div>
+      <div id="listHead" hidden><h2 id="listTitle"></h2><div id="size" role="group" aria-label="화면 크기"><button data-size="normal">기본</button><button data-size="big">크게</button></div></div>
       <section id="board" aria-label="사진 보드"></section>
       <div role="status" id="empty">사진첩을 열고 있어요…</div>
       <footer id="demo" hidden>
         미리보기용 예시 사진입니다. 추가한 사진은 이 브라우저에만 저장됩니다.
       </footer>
     </main>
+    <div id="dock">
+      <nav id="tabs" aria-label="주요 화면">
+        <button data-tab="photos"><i data-icon="images"></i>사진</button>
+        <button data-tab="liked"><i data-icon="heart"></i>좋아요</button>
+        <button data-tab="search"><i data-icon="search"></i>찾기</button>
+      </nav>
+      <button id="tabUpload"><i data-icon="plus"></i>올리기</button>
+    </div>
     <dialog id="modal"></dialog>
     <dialog id="zoom" aria-label="사진 크게 보기"></dialog>
     <dialog id="show" aria-label="슬라이드쇼"></dialog>

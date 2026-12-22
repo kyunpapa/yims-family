@@ -20,7 +20,7 @@ const dateLabel = (p) =>
   p.taken
     ? p.taken.length === 4
       ? p.taken + "년"
-      : p.taken.replaceAll("-", ". ")
+      : p.taken.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, "$1년 $2월 $3일")
     : "";
 const validDate = (date) =>
   !date ||
@@ -93,6 +93,7 @@ let photos = [],
   sort = 0,
   filters = {},
   cols = 0,
+  tab = "photos", // 모바일 아래 탭: photos · liked · search
   timer,
   detail = 0,
   cleanup = () => {},
@@ -323,10 +324,11 @@ zoom.onclose = () => {
 const show = $("#show");
 let showByBack = false;
 const SHOW_MS = 5000;
-function slideshow() {
+function slideshow(first) {
   // 지금 보이는 목록(분류·검색·정렬 그대로)의 모든 사진, 여러 장 게시물은 한 장씩 모두
   const list = shown.flatMap((p) => imagesOf(p).map((im, k) => ({ p, im, k, src: k ? im.src : p.src })));
   if (!list.length) return notify("보여 줄 사진이 없어요");
+  const begin = Math.max(0, list.findIndex((item) => item.p === first));
   show.innerHTML =
     '<div class="show-stage"><img class="show-img" alt=""><img class="show-img" alt=""></div>' +
     '<p class="show-caption"></p>' +
@@ -467,7 +469,7 @@ function slideshow() {
   awake();
   document.addEventListener("visibilitychange", onVisible);
   peek();
-  go(0, true);
+  go(begin, true);
 }
 show.oncancel = (e) => {
   e.preventDefault();
@@ -494,7 +496,7 @@ function popup(title, body) {
   const close =
     '<button type="button" class="close" aria-label="닫기">' +
     icon("x") +
-    "</button>";
+    "<span>닫기</span></button>";
   modal.innerHTML = title
     ? '<div class="modal-head"><h2>' + title + "</h2>" + close + "</div>" + body
     : body.replace("<!--close-->", close);
@@ -653,7 +655,59 @@ function masonry() {
     .querySelectorAll("img[data-id]")
     .forEach((img) => observer.observe(img));
 }
+// ---------- 모바일 탭 ----------
+function setTab(next) {
+  if (next === tab && next === "photos" && !category && scrollY > 0)
+    return scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
+  tab = next;
+  search.value = "";
+  category = 0;
+  filters = {};
+  sort = 0;
+  liked = next === "liked";
+  render();
+  scrollTo(0, 0);
+}
+// 화면 크기: 기본(두 줄, 보통 글씨) · 크게(한 줄에 한 장, 큰 글씨). 이 휴대폰에 기억해 둡니다.
+const root = document.documentElement;
+try { root.classList.toggle("big", localStorage.getItem("yims-family:size") === "big"); } catch {}
+function paintSize() {
+  const now = root.classList.contains("big") ? "big" : "normal";
+  document.querySelectorAll("[data-size]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.size === now));
+}
+// 오늘의 사진: 날짜에 따라 하루 한 장, 넓게 봐도 얼굴이 잘리지 않게 가로 사진부터 골라요.
+function todayPhoto() {
+  const wide = photos.filter((p) => p.ratio <= 1.05);
+  const pool = wide.length ? wide : photos;
+  const now = new Date();
+  return pool[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5) % pool.length];
+}
+function paintTabs() {
+  document.body.dataset.tab = tab;
+  document.querySelectorAll("#tabs [data-tab]").forEach((b) => {
+    if (b.dataset.tab === tab) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+  $("#tabTitle").textContent = { photos: "", liked: "좋아요", search: "찾기" }[tab];
+  $("#listTitle").textContent = tab === "photos" ? (category ? categories[category] : "최근 올린 사진") : shown.length + "장";
+  $("#families").innerHTML = photoGroupOrder
+    .map((n) => '<button data-family="' + n + '" aria-pressed="' + (filters.household === String(n)) + '">' + households[n - 1] + "</button>")
+    .join("");
+  const p = tab === "photos" && !category ? todayPhoto() : null;
+  $("#today").hidden = !p;
+  if (!p) return;
+  // 칸 높이를 사진 비율에 맞춰 얼굴이 잘리지 않게 해요(너무 길거나 납작해지지만 않게).
+  $("#today").style.aspectRatio = 1 / Math.min(root.classList.contains("big") ? 1.05 : 0.8, Math.max(0.66, p.ratio));
+  const img = $("#today img");
+  if (img.dataset.id !== p.id) {
+    img.dataset.id = p.id;
+    if (p.src) img.src = p.src;
+  }
+  if (!p.src) observer.observe(img);
+  $("#today small").textContent = [p.title, dateLabel(p)].filter(Boolean).join(" · ");
+}
 function reset() {
+  if (tab === "liked") tab = "photos";
   search.value = "";
   category = 0;
   liked = false;
@@ -723,6 +777,8 @@ function render() {
     "<button>초기화</button>";
   $("#summary button").onclick = reset;
   masonry();
+  paintTabs();
+  $("#listHead").hidden = !shown.length;
   empty.hidden = !!shown.length;
   if (!shown.length) {
     const first = !photos.length;
@@ -738,7 +794,7 @@ function render() {
       (first
         ? "가족과 함께한 순간들을 여기에 모아 두세요."
         : liked
-          ? "사진의 하트를 눌러 이 브라우저에 모아 보세요."
+          ? "마음에 드는 사진의 하트를 누르면 여기에 모여요."
           : "다른 검색어나 분류를 선택해 보세요.") +
       '</p><button class="secondary">' +
       (first ? "사진 올리기" : "전체 사진 보기") +
@@ -820,11 +876,11 @@ function showPhoto(i) {
   const many = imgs.length > 1;
   const buttons =
     shown.length > 1
-      ? '<button class="round prev" aria-label="이전 사진">' +
+      ? '<div class="pager"><button class="round prev" aria-label="이전 사진">' +
         icon("chevron-left") +
-        '</button><button class="round next" aria-label="다음 사진">' +
+        '<span>이전 사진</span></button><button class="round next" aria-label="다음 사진"><span>다음 사진</span>' +
         icon("chevron-right") +
-        "</button>"
+        "</button></div>"
       : "";
   popup(
     "",
@@ -842,17 +898,17 @@ function showPhoto(i) {
       loved(p) +
       '">' +
       icon("heart") +
-      '</button><button id="sharePhoto" class="round" aria-label="이 사진 링크 공유" title="이 사진 링크 공유">' +
+      '<span>좋아요</span></button><button id="sharePhoto" class="round" aria-label="이 사진 링크 공유" title="이 사진 링크 공유">' +
       icon("link") +
-      '</button><button id="download" class="round" aria-label="원본 다운로드" title="원본 다운로드">' +
+      '<span>보내기</span></button><button id="download" class="round" aria-label="원본 다운로드" title="원본 다운로드">' +
       icon("download") +
-      "</button>" +
+      "<span>저장</span></button>" +
       (canManage(p)
         ? '<button id="editPhoto" class="round admin-tool" aria-label="사진 정보 수정" title="사진 정보 수정">' +
           icon("pencil") +
-          '</button><button id="deletePhoto" class="round admin-tool danger" aria-label="사진 삭제" title="사진 삭제">' +
+          '<span>수정</span></button><button id="deletePhoto" class="round admin-tool danger" aria-label="사진 삭제" title="사진 삭제">' +
           icon("trash-2") +
-          "</button>"
+          "<span>삭제</span></button>"
         : "") +
       "</div>" +
       '<div class="likes">' + likesLine(p) + "</div>" +
@@ -1338,7 +1394,7 @@ function upload() {
     "사진 올리기",
     '<form><input type="file" hidden id="files" accept="image/jpeg,image/png,image/webp" multiple><button type="button" class="drop">' +
       icon("image-plus") +
-      "사진 선택 또는 끌어놓기<small>JPG, PNG, WebP · 한 장당 20MB 이하</small><small>JPG·PNG는 화질이 같고 용량이 줄 때만 자동 압축해요.</small></button>" +
+      "사진 고르기<small>한 번에 20장까지 올릴 수 있어요</small></button>" +
       '<label>제목<input name="title" maxlength="80" placeholder="예) 제주에서 보낸 여름"></label>' +
       householdPicker([me.profile?.household || Number(filters.household)].filter(Boolean)) +
       '<div class="row"><label>분류<select name="category">' +
@@ -1356,7 +1412,7 @@ function upload() {
         )
         .join("") +
       "</select></label>" +
-      '<label>촬영일<input name="taken" placeholder="2025 또는 2025-05-08" maxlength="10" inputmode="text"></label></div>' +
+      '<label>촬영일<input name="taken" placeholder="예) 2025" maxlength="10" inputmode="text"></label></div>' +
       '<label>장소<input name="place" placeholder="어디에서 찍었나요?" maxlength="80"></label>' +
       (demo
         ? "<small>미리보기에서는 이 브라우저에만 저장됩니다.</small>"
@@ -1588,7 +1644,7 @@ function editPhoto(p) {
         )
         .join("") +
       "</select></label>" +
-      '<label>촬영일<input name="taken" placeholder="2025 또는 2025-05-08" maxlength="10" value="' +
+      '<label>촬영일<input name="taken" placeholder="예) 2025" maxlength="10" value="' +
       esc(p.taken) +
       '"></label></div>' +
       '<label>장소<input name="place" maxlength="80" value="' +
@@ -1945,8 +2001,32 @@ async function profileAdmin(flash = "") {
   });
 }
 function attach() {
-  $("#home").onclick = reset;
-  $("#slideshow").onclick = slideshow;
+  $("#home").onclick = () => setTab("photos");
+  $("#tabs").onclick = (e) => {
+    const btn = e.target.closest("button[data-tab]");
+    if (btn) setTab(btn.dataset.tab);
+  };
+  $("#tabUpload").onclick = () => $("#upload").click();
+  $("#today").onclick = () => slideshow(todayPhoto());
+  $("#families").onclick = (e) => {
+    const btn = e.target.closest("[data-family]");
+    if (!btn) return;
+    filters.household = filters.household === btn.dataset.family ? "" : btn.dataset.family;
+    render();
+  };
+  $("#size").onclick = (e) => {
+    const btn = e.target.closest("[data-size]");
+    if (!btn) return;
+    const top = $("#listHead").getBoundingClientRect().top;
+    root.classList.toggle("big", btn.dataset.size === "big");
+    try { localStorage.setItem("yims-family:size", btn.dataset.size); } catch {}
+    paintSize();
+    render();
+    // 크기가 바뀌어도 누르던 자리가 그대로 있게 해요.
+    scrollBy(0, $("#listHead").getBoundingClientRect().top - top);
+  };
+  paintSize();
+  $("#slideshow").onclick = () => slideshow();
   $("#upload").onclick = () => (canWrite() ? upload() : notify(lockedMessage()));
   pendingBar();
   paintMe();
@@ -1972,6 +2052,7 @@ function attach() {
   };
   $("#favorites").onclick = () => {
     liked = !liked;
+    tab = liked ? "liked" : "photos";
     render();
   };
   $("#filters").onclick = filterDialog;

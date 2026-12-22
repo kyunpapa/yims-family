@@ -1,0 +1,249 @@
+/* 모바일 화면 개편. 컴퓨터 화면(761px 이상)은 지금 모습을 그대로 둡니다. */
+#dock, #today, #familyPick, #listHead, #tabTitle, #filters span,
+.pager span, .close span, .details.insta .actions span { display: none; }
+.pager { display: contents; }
+
+@media (max-width: 760px) {
+  :root {
+    --paper: #f5f1e9;
+    --ink: #26211c;
+    --muted: #63584d;
+    --accent: #6b4a38;
+    --hair: #d9cfc0;
+    --fill: #e9e0d3;
+    --heart: #c5352b;
+    --gap: 12px;
+    --dock: 60px;
+    --bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  }
+  /* 1rem = 본문 크기. 기본 15px, 크게 17px. 아이폰에서는 설정의 글자 크기도 따라가요. */
+  html { font-size: 15px; -webkit-text-size-adjust: 100%; }
+  html.big { font-size: 17px; --cols: 1; --dock: 72px; }
+  @supports (-webkit-touch-callout: none) {
+    html { font: -apple-system-subheadline; }
+    html.big { font: -apple-system-body; }
+  }
+  input, select, textarea { font-size: max(16px, 1rem) !important; }
+  body { font-size: 1rem; line-height: 1.45; letter-spacing: -.01em; padding-bottom: calc(var(--dock) + var(--bottom) + 20px); }
+  .wrap { width: calc(100% - 32px); }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: var(--accent); }
+  input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+
+  /* 위: 이름과 내 프로필만 */
+  header { background: none; border: 0; }
+  .head { flex-wrap: nowrap; padding: 4px 0 14px; min-height: 62px; }
+  .head #home { font-size: min(1.6rem, 7.4vw); line-height: 1.3; min-height: 44px; min-width: 0; }
+  #tabTitle { font-size: 1.75rem; line-height: 1.25; font-weight: 700; letter-spacing: -.03em; margin: 0; }
+  body:not([data-tab="photos"]) #tabTitle { display: block; }
+  body:is([data-tab="liked"], [data-tab="search"]) #home { display: none; }
+  .head #upload { display: none; }
+  .head #me { flex: none; height: 48px; min-height: 48px; padding: 0 12px 0 17px; gap: 5px; border: 1px solid var(--hair); background: #fffdf9; font-size: 1rem; font-weight: 650; }
+  .head #me .avatar { display: none; }
+  .head #me .me-name { max-width: 5em; }
+  .head #me .icon { width: 17px; height: 17px; }
+  .head #me.pending { background: #fff4dd; }
+  #meMenu { width: min(320px, calc(100vw - 32px)); border: 0; box-shadow: 0 10px 40px #2a1c1130; }
+  #meMenu button { min-height: 52px; font-size: 1rem; }
+  .me-head small { font-size: .88rem; }
+
+  /* 오늘의 사진 */
+  #today { position: relative; display: block; width: calc(100% + 32px); margin: 0 -16px 22px; aspect-ratio: 6 / 5; overflow: hidden; background: var(--fill); text-align: left; white-space: normal; }
+  #today:active { transform: none; }
+  #today img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .today-text { position: absolute; inset: auto 0 0; padding: 72px 16px 18px; display: grid; gap: 9px; justify-items: start; color: #fff; background: linear-gradient(transparent, #140d08d9 62%); }
+  .today-text b { display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 0 22px 0 18px; border-radius: 26px; background: #fff; color: var(--ink); font-size: 1.06rem; font-weight: 700; }
+  .today-text .icon { fill: currentColor; width: 19px; height: 19px; }
+  .today-text small { color: #fff; font-size: .94rem; font-weight: 500; order: -1; }
+
+  /* 분류 */
+  .toolbar { margin: 0; padding: 0; border: 0; display: block; }
+  .tools { display: none; }
+  #categories { gap: 8px; }
+  #categories button { height: 46px; padding: 0 18px; font-size: 1rem; border: 0; background: var(--fill); color: var(--ink); flex: none; }
+  #categories button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  body:not([data-tab="photos"]) #categories { display: none; }
+  #listHead { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; }
+  #listHead h2 { font-size: 1.2rem; font-weight: 700; letter-spacing: -.02em; }
+  #size { display: flex; padding: 3px; border-radius: 99px; background: var(--fill); }
+  #size button { position: relative; min-height: 34px; padding: 0 15px; border-radius: 99px; font-size: .94rem; color: var(--muted); }
+  #size button::after { content: ""; position: absolute; inset: -5px 0; }
+  #size [aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 4px #2a1c1126; }
+  .big #size button { min-height: 42px; padding: 0 19px; }
+  #summary { margin: 14px 0 0; font-size: 1rem; }
+  #summary button { min-height: 44px; padding: 0 8px; color: var(--accent); }
+  [data-tab="search"] #listHead { display: none; }
+
+  /* 사진: 폴라로이드 액자 */
+  .photo { padding: 6px 6px 14px; margin-bottom: 16px; background: #fcfaf5; border: 1px solid #e4dbcf; box-shadow: 0 2px 10px #54433112; border-radius: 15px; }
+  .view { border-radius: 10px; background: var(--fill); }
+  .caption { font-size: 1rem; line-height: 1.35; margin: 11px 4px 2px; }
+  .caption span { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+  .meta { margin: 0 4px; font-size: .88rem; font-weight: 450; gap: 0 9px; flex-wrap: wrap; }
+  .meta span:before { display: none; }
+  .big .caption { font-size: 1.2rem; }
+  .big .meta { font-size: 1rem; }
+  .love { top: 6px; right: 6px; width: 48px; height: 48px; }
+  .love::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #1b120b80; }
+  .love .icon { position: relative; filter: none; fill: none; }
+  .love[aria-pressed="true"]::before { content: none; }
+  .love[aria-pressed="true"] .icon { width: 25px; height: 25px; fill: #e5483b; stroke: #fff; stroke-width: 1.7; filter: drop-shadow(0 1px 2px #1b120b80); }
+  .love:hover { background: none; }
+  .multi { top: 13px; left: 13px; font-size: .82rem; padding: 4px 10px 4px 8px; background: #1b120ba6; }
+
+  /* 찾기 */
+  .head .search { display: none; }
+  [data-tab="search"] .head { flex-wrap: wrap; }
+  [data-tab="search"] .head .search { display: flex; height: 54px; border: 0; border-radius: 16px; background: var(--fill); color: var(--muted); }
+  .search input { font-size: 1rem; }
+  #clear { width: 44px; height: 44px; margin-right: -12px; }
+  [data-tab="search"] #familyPick { display: block; }
+  #familyPick h2 { font-size: 1.2rem; font-weight: 700; letter-spacing: -.02em; margin: 6px 0 12px; }
+  #families { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(4.6em, 30%), 1fr)); gap: 8px; }
+  #families button { min-height: 58px; border-radius: 16px; background: var(--fill); font-size: 1.06rem; }
+  #families button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  [data-tab="search"] .tools { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 10px 0 14px; font-size: 1rem; color: var(--ink); }
+  .tools #slideshow, .tools #favorites { display: none; }
+  .sort { margin: 0; }
+  .sort .menu { left: 0; right: auto; min-width: 210px; }
+  .sort .menu button { font-size: 1rem; min-height: 48px; }
+  #filters span { display: inline; }
+
+  /* 아래 탭 막대 */
+  #dock { position: fixed; z-index: 5; left: 14px; right: 14px; bottom: var(--bottom); display: flex; gap: 10px; }
+  .loading #dock, .entry #dock { display: none; }
+  /* 유리 재질: 뒤 사진이 흐리게 비치고, 위쪽 모서리에 빛이 맺혀요 */
+  #tabs, #tabUpload, .pager {
+    --glass: linear-gradient(#fffdfaa8, #fffdfa85);
+    background: none;
+    border: 1px solid #ffffff8c;
+    box-shadow: 0 10px 30px #2a1c1133, 0 2px 6px #2a1c111a, inset 0 1.5px 1px #ffffffd9, inset 0 -1px 1px #ffffff59;
+  }
+  #tabs, #tabUpload { position: relative; }
+  /* 흐림을 바깥 48px까지 넓게 계산한 뒤 모양대로 잘라, 가장자리에서도 뒤 글자가 또렷하게 비치지 않아요 */
+  #tabs::before, #tabUpload::before, .pager::before {
+    content: ""; position: absolute; z-index: -1; inset: -48px; clip-path: inset(48px round 99px); pointer-events: none;
+    background: var(--glass); background-origin: content-box; padding: 48px;
+    -webkit-backdrop-filter: blur(14px) saturate(1.9) brightness(1.06);
+    backdrop-filter: blur(14px) saturate(1.9) brightness(1.06);
+  }
+  #tabs { flex: 1; margin: 0; padding: 5px; gap: 0; overflow: visible; border-radius: 99px; height: var(--dock); }
+  #tabs button { flex: 1; height: 100%; padding: 0; border: 0; border-radius: 29px; background: none; flex-direction: column; gap: 1px; font-size: 12px; font-weight: 650; color: #26211c; }
+  #tabs button .icon { display: block; width: 24px; height: 24px; }
+  #tabs [aria-current] { background: #ffffff9e; box-shadow: 0 1px 5px #2a1c111f, inset 0 1px 1px #fff; color: #573828; font-weight: 750; }
+  #tabs [aria-current][data-tab="liked"] .icon { fill: currentColor; }
+  #tabs [aria-current] .icon { stroke-width: 2.3; }
+  #tabUpload { flex: none; width: var(--dock); height: var(--dock); padding: 0; border-radius: 50%; flex-direction: column; gap: 0; font-size: 11.5px; font-weight: 700; --glass: linear-gradient(#6b4a38c7, #573828db); color: #fff; border-color: #ffffff59; box-shadow: 0 10px 30px #2a1c1140, inset 0 1.5px 1px #ffffff80, inset 0 -1px 1px #ffffff26; }
+  #tabUpload .icon { width: 24px; height: 24px; stroke-width: 2.3; }
+  .big #tabs button { font-size: 14px; gap: 2px; }
+  .big #tabUpload { font-size: 13.5px; }
+  html:not(.big) :is(#tabs, #tabUpload) .icon { width: 22px; height: 22px; }
+  #toast { bottom: calc(var(--dock) + var(--bottom) + 14px); font-size: 1rem; }
+
+  /* 창: 아래에서 올라오는 시트 */
+  #modal { width: 100vw; max-width: none; margin: auto 0 0; border: 0; border-radius: 26px 26px 0 0; padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 22px); max-height: 94dvh; background: #fbf8f1; overscroll-behavior: contain; }
+  #modal::backdrop { background: #1b120b80; backdrop-filter: none; }
+  @keyframes sheet-in { from { transform: translateY(40%); opacity: 0; } }
+  @keyframes sheet-out { to { transform: translateY(30%); opacity: 0; } }
+  h2 { font-size: 1.35rem; }
+  .close { width: auto; height: 46px; padding: 0 16px 0 12px; gap: 5px; border-radius: 23px; background: var(--fill); font-size: 1rem; }
+  .close span { display: inline; }
+  form label, .group-picker legend { font-size: 1rem; }
+  form input, select, .share { font-size: 1rem; min-height: 54px; padding: 12px 14px; }
+  dialog p, small { font-size: .88rem; }
+  .chip span { height: 46px; padding: 0 17px; font-size: 1rem; }
+  dialog .primary, dialog .secondary { min-height: 54px; font-size: 1.06rem; }
+  .drop { font-size: 1.1rem; min-height: 132px; }
+  .drop, .drop small { color: var(--accent); }
+
+  /* 사진 한 장 */
+  #modal.viewer { height: 100dvh; max-height: none; border-radius: 0; padding: 0 0 calc(var(--dock) + var(--bottom) + 16px); }
+  .stage { min-height: 0; background: var(--fill); }
+  .slide { min-height: 56vw; }
+  .slide img { width: 100%; max-height: 70dvh; object-fit: contain; }
+  .stage .close { top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; background: #15100cb3; }
+  .slide-count { top: calc(env(safe-area-inset-top, 0px) + 19px); font-size: .94rem; background: #15100cb3; }
+  .stage .dots { display: none; }
+  .pager { position: fixed; z-index: 2; left: 14px; right: 14px; bottom: var(--bottom); display: flex; height: var(--dock); padding: 5px; border-radius: 99px; }
+  .pager .round, .pager .round:hover { position: static; flex: 1; width: auto; height: 100%; border-radius: 99px; background: none; color: var(--ink); font-size: 1.06rem; gap: 6px; }
+  .pager .round + .round { box-shadow: -1px 0 0 -0px #26211c1f; border-radius: 0 99px 99px 0; }
+  .pager span { display: inline; }
+  .pager .icon { width: 24px; height: 24px; }
+  .viewer:has(textarea:focus) .pager { display: none; }
+  .details { padding: 16px 16px 20px; }
+  .details.insta .row.actions { gap: 8px; }
+  .details.insta .row.actions > .round { flex: 1; width: auto; min-width: 0; height: 64px; margin: 0; border-radius: 18px; background: var(--fill); flex-direction: column; gap: 3px; font-size: .88rem; }
+  .details.insta .actions span { display: block; }
+  .like-detail[aria-pressed="true"] .icon { fill: var(--heart); color: var(--heart); }
+  .show-caption { text-wrap: balance; }
+  .likes .like-total, .likes .like-empty, .likes .like-names { font-size: 1rem; }
+  .details.insta .info h2 { font-size: 1.45rem; line-height: 1.3; word-break: keep-all; }
+  .details .info p { font-size: 1rem; color: var(--muted); }
+  .comments { padding: 20px 16px; }
+  .comments h3 { font-size: 1.2rem; }
+  .comment-list > p, .comment time { font-size: .88rem; }
+  .comment p { font-size: 1.06rem; color: var(--ink); }
+  .comment-form textarea { min-height: 52px; padding: 13px 16px; border-radius: 26px; font-size: 1rem; }
+  .comment-form .avatar { display: none; }
+  .comment-form { grid-template-columns: 1fr auto; }
+  .comment-form button.primary { min-height: 52px; height: 52px; width: auto; margin: 0; border-radius: 26px; }
+
+  /* 기본 크기에서는 버튼과 여백도 함께 줄여요 */
+  html:not(.big) .head { min-height: 56px; padding-bottom: 10px; }
+  html:not(.big) #tabTitle { font-size: 1.6rem; }
+  html:not(.big) .head #me { height: 44px; min-height: 44px; padding: 0 10px 0 15px; }
+  html:not(.big) #today { margin-bottom: 16px; }
+  html:not(.big) .today-text { padding: 56px 16px 14px; gap: 7px; }
+  html:not(.big) .today-text b { min-height: 44px; padding: 0 18px 0 15px; font-size: 1rem; }
+  html:not(.big) .today-text .icon { width: 16px; height: 16px; }
+  html:not(.big) #categories button { height: 40px; padding: 0 15px; }
+  html:not(.big) #listHead { margin: 14px 0 8px; }
+  html:not(.big) .photo { padding: 5px 5px 11px; margin-bottom: 12px; }
+  html:not(.big) .caption { margin-top: 9px; }
+  html:not(.big) .love { top: 3px; right: 3px; width: 44px; height: 44px; }
+  html:not(.big) .love::before { inset: 7px; }
+  html:not(.big) .love .icon { width: 18px; height: 18px; }
+  html:not(.big) .love[aria-pressed="true"] .icon { width: 22px; height: 22px; }
+  html:not(.big) .multi { top: 10px; left: 10px; padding: 3px 8px 3px 7px; }
+  html:not(.big) #families button { min-height: 46px; border-radius: 13px; font-size: 1rem; }
+  html:not(.big) [data-tab="search"] .head .search { height: 46px; border-radius: 13px; }
+  html:not(.big) .close { height: 40px; padding: 0 14px 0 10px; }
+  html:not(.big) .slide-count { top: calc(env(safe-area-inset-top, 0px) + 17px); }
+  html:not(.big) .details.insta .row.actions > .round { height: 54px; border-radius: 15px; }
+  html:not(.big) .details.insta .info h2 { font-size: 1.35rem; }
+  html:not(.big) form input, html:not(.big) select, html:not(.big) .share { min-height: 48px; }
+  html:not(.big) .chip span { height: 40px; padding: 0 14px; }
+  html:not(.big) dialog .primary, html:not(.big) dialog .secondary { min-height: 48px; }
+  html:not(.big) .drop { min-height: 108px; }
+  html:not(.big) .comment-form textarea, html:not(.big) .comment-form button.primary { min-height: 46px; height: 46px; }
+  html:not(.big) .comment-form textarea { padding: 10px 15px; }
+
+  /* 입장 */
+  .entry header { display: none; }
+  .entry { padding-bottom: 0; }
+  .entry :is(#today, #familyPick, #listHead) { display: none; }
+  .entry #empty { margin: 0; max-width: none; border: 0; background: none; box-shadow: none; border-radius: 0; }
+  .entry-panel { padding: clamp(56px, 13vh, 120px) 8px 32px; }
+  .archive-title { font-size: clamp(30px, 9.2vw, 42px); margin-bottom: 44px; }
+  .profile-panel .archive-title { display: block; font-size: clamp(24px, 7vw, 30px); margin-bottom: 30px; }
+  #pending { margin: 0 0 16px; }
+  .entry-panel h3 { font-size: 1.2rem; font-weight: 700; }
+  #empty .entry-panel p { font-size: 1rem; }
+  .entry-panel input[type=password] { min-height: 64px; font-size: 1.5rem; text-align: center; letter-spacing: .3em; }
+  .entry-panel input[type=password]::placeholder { letter-spacing: 0; font-size: 1.06rem; }
+  #empty .remember { font-size: 1rem; min-height: 48px; margin: 18px 0 14px; }
+  #empty .remember input { width: 26px; height: 26px; }
+  #empty .remember small { font-size: .88rem; }
+  .entry-panel .primary { min-height: 58px; font-size: 1.12rem; }
+  .entry-panel .demo-link { min-height: 48px; font-size: .94rem; }
+  .choice, .person { font-size: 1.1rem; }
+}
+@media (max-width: 760px) and (prefers-reduced-transparency: reduce) {
+  #tabs, .pager { --glass: #fffdfa; }
+  #tabUpload { --glass: var(--accent); }
+  #tabs::before, #tabUpload::before, .pager::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 760px) and (prefers-contrast: more) {
+  :root { --muted: #463d34; --hair: #8d7f70; }
+  #tabs, .pager { --glass: #fff; box-shadow: 0 0 0 1px var(--ink); }
+  #tabUpload { --glass: var(--accent); }
+}
