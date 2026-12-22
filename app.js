@@ -677,6 +677,101 @@ function setTab(next) {
 // 화면 크기: 기본(두 줄, 보통 글씨) · 크게(한 줄에 한 장, 큰 글씨). 이 휴대폰에 기억해 둡니다.
 const root = document.documentElement;
 try { root.classList.toggle("big", localStorage.getItem("yims-family:size") === "big"); } catch {}
+// ---------- 좌우로 밀어 탭 넘기기 ----------
+const tabOrder = ["photos", "liked", "search"];
+const phone = matchMedia("(max-width: 760px)");
+// 탭을 바꾸며 새 화면이 넘어간 방향에서 들어오게 해요. from: 손을 뗀 순간 화면이 밀려 있던 거리(px)
+async function goTab(next, from = 0) {
+  const main = document.querySelector("main");
+  const dir = Math.sign(tabOrder.indexOf(next) - tabOrder.indexOf(tab));
+  if (!dir || calm() || !phone.matches) return setTab(next);
+  $("#tabs").style.setProperty("--pos", tabOrder.indexOf(next));
+  if (from)
+    await main
+      .animate([{ transform: "translateX(" + from + "px)" }, { transform: "translateX(" + -dir * innerWidth * 0.7 + "px)", opacity: 0 }], { duration: 130, easing: "ease-in", fill: "forwards" })
+      .finished.then((a) => a.cancel(), () => {});
+  main.style.transform = "";
+  setTab(next);
+  main.animate([{ transform: "translateX(" + dir * 34 + "%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 280, easing: "cubic-bezier(.2, .8, .3, 1)" });
+}
+function swipeTabs() {
+  const main = document.querySelector("main"),
+    bar = $("#tabs");
+  let start = null, // { id, x, y, t, bar }
+    moving = false,
+    blockClick = 0,
+    dx = 0;
+  const setPos = (v) => bar.style.setProperty("--pos", v);
+  const at = () => tabOrder.indexOf(tab);
+  const seg = () => (bar.clientWidth - 10) / 3;
+  function down(e) {
+    if (start || !e.isPrimary || !phone.matches || e.button > 0) return;
+    const onBar = e.currentTarget === bar;
+    // 분류 줄은 원래 좌우로 넘기는 곳이고, 화면 맨 가장자리는 사파리 '뒤로 가기' 자리라 비켜 줘요.
+    if (!onBar && (e.pointerType === "mouse" || e.target.closest("#categories, input, select, textarea") || e.clientX < 22 || e.clientX > innerWidth - 22)) return;
+    start = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), bar: onBar };
+    moving = false;
+    dx = 0;
+  }
+  function move(e) {
+    if (!start || e.pointerId !== start.id) return;
+    dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (!moving) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.3) return void (start = null); // 위아래로 내리는 중
+      moving = true;
+      bar.classList.add("dragging");
+      try { e.currentTarget.setPointerCapture(start.id); } catch {}
+    }
+    const i = at();
+    if (start.bar) {
+      setPos(Math.min(2, Math.max(0, i + dx / seg())));
+      return;
+    }
+    const wall = (i === 0 && dx > 0) || (i === 2 && dx < 0); // 더 넘길 화면이 없으면 살짝만 끌려와요
+    const pull = wall ? dx * 0.18 : dx;
+    if (!calm()) main.style.transform = "translateX(" + pull + "px)";
+    setPos(Math.min(2.08, Math.max(-0.08, i - pull / innerWidth)));
+  }
+  function up(e) {
+    if (!start || e.pointerId !== start.id) return;
+    const s = start,
+      was = moving;
+    start = null;
+    moving = false;
+    if (!was) return;
+    bar.classList.remove("dragging");
+    blockClick = performance.now();
+    const i = at();
+    let to = i;
+    if (e.type === "pointerup") {
+      const fast = Math.abs(dx) / Math.max(1, performance.now() - s.t) > 0.45 && Math.abs(dx) > 28;
+      if (s.bar) {
+        to = Math.round(i + dx / seg());
+        if (to === i && fast) to = i + Math.sign(dx);
+      } else if (fast || Math.abs(dx) > innerWidth * 0.28) to = i - Math.sign(dx);
+    }
+    to = Math.min(2, Math.max(0, to));
+    if (to !== i) return void goTab(tabOrder[to], s.bar ? 0 : dx);
+    setPos(i);
+    const back = main.style.transform;
+    main.style.transform = "";
+    if (back && !calm()) main.animate([{ transform: back }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(.2, .8, .3, 1)" });
+  }
+  for (const el of [main, bar]) {
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    // 밀고 난 손가락이 사진이나 버튼을 누른 것으로 처리되지 않게 해요.
+    el.addEventListener("click", (e) => {
+      if (performance.now() - blockClick > 350) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+  }
+}
 function paintSize() {
   const now = root.classList.contains("big") ? "big" : "normal";
   document.querySelectorAll("[data-size]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.size === now));
@@ -690,6 +785,7 @@ function todayPhoto() {
 }
 function paintTabs() {
   document.body.dataset.tab = tab;
+  $("#tabs").style.setProperty("--pos", tabOrder.indexOf(tab));
   document.querySelectorAll("#tabs [data-tab]").forEach((b) => {
     if (b.dataset.tab === tab) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
@@ -2104,8 +2200,9 @@ function attach() {
   $("#home").onclick = () => setTab("photos");
   $("#tabs").onclick = (e) => {
     const btn = e.target.closest("button[data-tab]");
-    if (btn) setTab(btn.dataset.tab);
+    if (btn) goTab(btn.dataset.tab);
   };
+  swipeTabs();
   $("#tabUpload").onclick = () => $("#upload").click();
   $("#today").onclick = () => slideshow(todayPhoto());
   $("#families").onclick = (e) => {

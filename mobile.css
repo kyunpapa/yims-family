@@ -157,9 +157,14 @@ dialog:focus { outline: none; }
   }
   /* 세그먼트 컨트롤: 유리 홈 안에서 흰 조각이 고른 칸으로 미끄러져요 */
   #tabs { --pad: 5px; --seg: calc((100% - var(--pad) * 2) / 3); --glass: linear-gradient(#e6dbcab8, #ece3d5a3); flex: 1; margin: 0; padding: var(--pad); gap: 0; overflow: visible; border-radius: 99px; height: var(--dock); }
-  #tabs::after { content: ""; position: absolute; z-index: -1; top: var(--pad); bottom: var(--pad); left: var(--pad); width: var(--seg); border-radius: 99px; background: #fffefb; box-shadow: 0 3px 10px #2a1c1130, 0 1px 2px #2a1c1121; transition: transform .34s cubic-bezier(.3, 1.25, .5, 1); pointer-events: none; }
-  [data-tab="liked"] #tabs::after { transform: translateX(100%); }
-  [data-tab="search"] #tabs::after { transform: translateX(200%); }
+  #tabs::after { content: ""; position: absolute; z-index: -1; top: var(--pad); bottom: var(--pad); left: var(--pad); width: var(--seg); border-radius: 99px; background: #fffefb; box-shadow: 0 3px 10px #2a1c1130, 0 1px 2px #2a1c1121; transition: transform .34s cubic-bezier(.3, 1.25, .5, 1); pointer-events: none; transform: translateX(calc(var(--pos, 0) * 100%)); }
+  #tabs.dragging::after { transition: none; }
+  /* 좌우로 밀기는 우리가 받고, 위아래 스크롤과 두 손가락 확대는 휴대폰에 맡겨요 */
+  main { touch-action: pan-y pinch-zoom; min-height: 70vh; }
+  #categories { touch-action: pan-x pan-y pinch-zoom; }
+  #tabs { touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { overflow-x: hidden; }
+  @supports (overflow: clip) { body { overflow-x: clip; } }
   #tabs button { position: relative; flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 99px; background: none; flex-direction: row; gap: 6px; font-size: 15px; font-weight: 600; color: #3a3028; transition: color .2s; }
   #tabs button + button::before { content: ""; position: absolute; left: 0; top: 30%; bottom: 30%; width: 1px; background: #26211c2e; transition: opacity .2s; }
   #tabs [aria-current]::before, #tabs [aria-current] + button::before { opacity: 0; }
