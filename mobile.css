@@ -152,17 +152,25 @@ dialog:focus { outline: none; }
     -webkit-backdrop-filter: blur(14px) saturate(1.9) brightness(1.06);
     backdrop-filter: blur(14px) saturate(1.9) brightness(1.06);
   }
-  #tabs { flex: 1; margin: 0; padding: 5px; gap: 0; overflow: visible; border-radius: 99px; height: var(--dock); }
-  #tabs button { flex: 1; height: 100%; padding: 0; border: 0; border-radius: 29px; background: none; flex-direction: column; gap: 1px; font-size: 12px; font-weight: 650; color: #26211c; }
-  #tabs button .icon { display: block; width: 24px; height: 24px; }
-  #tabs [aria-current] { background: #ffffff9e; box-shadow: 0 1px 5px #2a1c111f, inset 0 1px 1px #fff; color: #573828; font-weight: 750; }
+  /* 세그먼트 컨트롤: 유리 홈 안에서 흰 조각이 고른 칸으로 미끄러져요 */
+  #tabs { --pad: 5px; --seg: calc((100% - var(--pad) * 2) / 3); --glass: linear-gradient(#e6dbcab8, #ece3d5a3); flex: 1; margin: 0; padding: var(--pad); gap: 0; overflow: visible; border-radius: 99px; height: var(--dock); }
+  #tabs::after { content: ""; position: absolute; z-index: -1; top: var(--pad); bottom: var(--pad); left: var(--pad); width: var(--seg); border-radius: 99px; background: #fffefb; box-shadow: 0 3px 10px #2a1c1130, 0 1px 2px #2a1c1121; transition: transform .34s cubic-bezier(.3, 1.25, .5, 1); pointer-events: none; }
+  [data-tab="liked"] #tabs::after { transform: translateX(100%); }
+  [data-tab="search"] #tabs::after { transform: translateX(200%); }
+  #tabs button { position: relative; flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 99px; background: none; flex-direction: row; gap: 6px; font-size: 15px; font-weight: 600; color: #3a3028; transition: color .2s; }
+  #tabs button + button::before { content: ""; position: absolute; left: 0; top: 30%; bottom: 30%; width: 1px; background: #26211c2e; transition: opacity .2s; }
+  #tabs [aria-current]::before, #tabs [aria-current] + button::before { opacity: 0; }
+  #tabs button:active { transform: none; opacity: .6; }
+  #tabs button .icon { display: block; flex: none; }
+  #tabs [aria-current] { color: #573828; font-weight: 750; }
   #tabs [aria-current][data-tab="liked"] .icon { fill: currentColor; }
   #tabs [aria-current] .icon { stroke-width: 2.3; }
   #tabUpload { flex: none; width: var(--dock); height: var(--dock); padding: 0; border-radius: 50%; flex-direction: column; gap: 0; font-size: 11.5px; font-weight: 700; --glass: linear-gradient(#6b4a38c7, #573828db); color: #fff; border-color: #ffffff59; box-shadow: 0 10px 30px #2a1c1140, inset 0 1.5px 1px #ffffff80, inset 0 -1px 1px #ffffff26; }
   #tabUpload .icon { width: 24px; height: 24px; stroke-width: 2.3; }
-  .big #tabs button { font-size: 14px; gap: 2px; }
+  .big #tabs button { font-size: 17px; }
+  #tabs .icon { width: 19px; height: 19px; }
   .big #tabUpload { font-size: 13.5px; }
-  html:not(.big) :is(#tabs, #tabUpload) .icon { width: 22px; height: 22px; }
+  html:not(.big) #tabUpload .icon { width: 22px; height: 22px; }
   #toast { bottom: calc(var(--dock) + var(--bottom) + 14px); font-size: 1rem; }
 
   /* 창: 아래에서 올라오는 시트 */
@@ -264,12 +272,20 @@ dialog:focus { outline: none; }
   .choice, .person { font-size: 1.1rem; }
 }
 @media (max-width: 760px) and (prefers-reduced-transparency: reduce) {
-  #tabs, .pager { --glass: #fffdfa; }
+  #tabs { --glass: #e9dfd0; }
+  .pager { --glass: #fffdfa; }
   #tabUpload { --glass: var(--accent); }
   #tabs::before, #tabUpload::before, .pager::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (max-width: 760px) and (prefers-contrast: more) {
   :root { --muted: #463d34; --hair: #8d7f70; }
-  #tabs, .pager { --glass: #fff; box-shadow: 0 0 0 1px var(--ink); }
+  #tabs { --glass: #e2d6c5; }
+  .pager { --glass: #fff; }
+  #tabs, .pager { box-shadow: 0 0 0 1px var(--ink); }
+  #tabs::after { box-shadow: 0 0 0 1.5px var(--ink); }
   #tabUpload { --glass: var(--accent); }
+}
+/* 좁은 휴대폰: 글자가 답답하지 않게 아이콘을 빼요 */
+@media (max-width: 359px) {
+  #tabs .icon, #tabs button .icon { display: none; }
 }
