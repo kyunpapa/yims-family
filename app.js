@@ -127,6 +127,12 @@ function softClose(dlg, ms = 160, before) {
     nativeClose.call(dlg);
   }, ms);
 }
+// 창을 열 때 첫 버튼이 저절로 선택돼 테두리가 생기지 않게, 창 자체에 초점을 둡니다(키보드 Tab 은 그대로 동작).
+function openDialog(dlg) {
+  dlg.showModal();
+  dlg.tabIndex = -1;
+  dlg.focus({ preventScroll: true });
+}
 function cancelClose(dlg) {
   if (!dlg.closeTimer) return;
   clearTimeout(dlg.closeTimer);
@@ -277,7 +283,7 @@ function openZoom(src, full, alt, fromEl) {
     zoomAt(e.clientX, e.clientY, Math.min(5, Math.max(1, s * Math.exp(-e.deltaY * 0.002))), false);
   };
   zoom.querySelector(".zoom-close").onclick = () => zoom.close();
-  zoom.showModal();
+  openDialog(zoom);
   history.pushState({ yimsZoom: true }, "");
   // 눌렀던 사진 자리에서 화면 가득으로 커지며 열려요.
   const intro = () => {
@@ -462,7 +468,7 @@ function slideshow(first) {
     setTimeout(() => made.forEach((u) => URL.revokeObjectURL(u)), 1000);
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   };
-  show.showModal();
+  openDialog(show);
   history.pushState({ yimsShow: true }, "");
   // 컴퓨터·안드로이드는 전체 화면으로(아이폰은 지원하지 않아 그대로), 화면이 꺼지지 않게
   if (!matchMedia("(pointer: coarse)").matches || !/iP(hone|ad|od)/.test(navigator.userAgent)) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -506,7 +512,7 @@ function popup(title, body) {
     if (!busy) modal.close();
   };
   if (!modal.open) {
-    modal.showModal();
+    openDialog(modal);
     holdBack(() => modal.close(), () => busy);
   }
 }

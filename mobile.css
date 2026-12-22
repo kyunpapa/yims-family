@@ -2,6 +2,7 @@
 #dock, #today, #familyPick, #listHead, #tabTitle, #filters span,
 .pager span, .close span, .details.insta .actions span { display: none; }
 .pager { display: contents; }
+dialog:focus { outline: none; }
 
 @media (max-width: 760px) {
   :root {
