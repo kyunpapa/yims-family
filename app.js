@@ -1741,6 +1741,7 @@ function removePhoto(p, commentCount) {
 // 프로필은 '누가 올렸는지 구분하는 이름표'예요. 열람은 여전히 공용 비밀번호로 정해집니다.
 function entryPanel(inner) {
   cleanup();
+  document.body.classList.remove("loading");
   document.body.classList.add("entry");
   document.querySelectorAll(".head>*:not(#home),.toolbar").forEach((el) => (el.hidden = true));
   $("#pending").hidden = true;
@@ -2114,7 +2115,8 @@ async function load() {
     photos = null;
     error = true;
   }
-  document.body.classList.remove("loading");
+  // 좋아요까지 다 불러온 뒤 화면을 그릴 때 로딩을 끝냅니다(그 전에 풀면 로딩 그림이 흐트러져요).
+  if (!photos) document.body.classList.remove("loading");
   document.body.classList.toggle("entry", !photos);
   if (!photos) {
     document
@@ -2192,7 +2194,7 @@ function showAlbum() {
     sessionStorage.removeItem("yims-family:approved");
     setTimeout(() => notify("승인됐어요! 이제 사진 올리기·댓글·하트를 쓸 수 있어요"), 300);
   }
-  document.body.classList.remove("entry");
+  document.body.classList.remove("loading", "entry");
   document.querySelectorAll(".head>*:not(#home),.toolbar").forEach((el) => (el.hidden = false));
   $("#demo").hidden = !demo;
   attach();
