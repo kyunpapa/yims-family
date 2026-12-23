@@ -350,7 +350,7 @@ nav button[aria-pressed="true"] {
 #empty p,
 dialog p,
 footer {
-  color: #7e756c;
+  color: #675d53;
   font-weight: 480;
   font-size: 15px;
   line-height: 1.65;
@@ -479,7 +479,7 @@ form .primary {
 }
 small {
   font-size: 13px;
-  color: #817870;
+  color: #675d53;
   font-weight: 450;
 }
 .thumbs {

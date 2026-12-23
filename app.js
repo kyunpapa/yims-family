@@ -495,26 +495,59 @@ show.onclose = () => {
 };
 
 const commentName = () => (demo ? "나" : me.profile?.name || "");
-function popup(title, body) {
+function popup(title, body, kind = "") {
   cleanup();
   cleanup = () => {};
-  modal.className = title ? "" : "viewer";
+  modal.className = title ? kind : "viewer";
   const close =
     '<button type="button" class="close" aria-label="닫기">' +
     icon("x") +
     "<span>닫기</span></button>";
   modal.innerHTML = title
-    ? '<div class="modal-head"><h2>' + title + "</h2>" + close + "</div>" + body
+    ? '<div class="modal-head"><h2>' + title + "</h2>" + close + '</div><div class="sheet-body">' + body + "</div>"
     : body.replace("<!--close-->", close);
   modal.setAttribute("aria-label", title || "사진 크게 보기");
   cancelClose(modal);
   modal.querySelector(".close").onclick = () => {
-    if (!busy) modal.close();
+    if (!busy && !askBeforeClose()) modal.close();
   };
   if (!modal.open) {
     openDialog(modal);
-    holdBack(() => modal.close(), () => busy);
+    holdBack(() => modal.close(), () => busy || askBeforeClose());
   }
+}
+// 적던 글이나 고른 사진이 있으면 바로 닫지 않고 창 아래에서 한 번 물어봐요. 물어봐야 하면 true.
+function hasDraft() {
+  return [...modal.querySelectorAll("form[data-draft]")].some((form) =>
+    form.querySelector(".thumbs") ||
+    [...form.elements].some((el) =>
+      el.type === "checkbox" ? el.checked !== el.defaultChecked
+      : el.tagName === "SELECT" ? [...el.options].some((o) => o.selected !== o.defaultSelected)
+      : el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && el.type !== "file") ? el.value.trim() !== el.defaultValue.trim()
+      : false));
+}
+function askBeforeClose() {
+  if (modal.closeTimer || !hasDraft()) return false;
+  let ask = modal.querySelector(".keep-ask");
+  if (!ask) {
+    ask = document.createElement("div");
+    ask.className = "keep-ask";
+    ask.setAttribute("role", "alertdialog");
+    ask.setAttribute("aria-label", "닫기 전 확인");
+    ask.innerHTML = '<p>아직 저장하지 않았어요. 닫으면 적거나 고른 내용이 사라져요.</p><div class="row actions-row"><button type="button" class="secondary">지우고 닫기</button><button type="button" class="primary">계속 쓰기</button></div>';
+    // 창 안쪽 여백만큼 밖으로 늘려 창 바닥에 꼭 붙게 해요.
+    const pad = getComputedStyle(modal);
+    ask.style.setProperty("--pb", pad.paddingBottom);
+    ask.style.setProperty("--pl", pad.paddingLeft);
+    modal.append(ask);
+    ask.querySelector(".secondary").onclick = () => modal.close();
+    ask.querySelector(".primary").onclick = () => {
+      ask.remove();
+      modal.focus({ preventScroll: true });
+    };
+  }
+  ask.querySelector(".primary").focus({ preventScroll: true });
+  return true;
 }
 // 휴대폰 '뒤로 가기'로 열린 창만 닫히게, 창을 열 때 기록을 하나 남겨 둡니다.
 let backClose = null,
@@ -567,7 +600,7 @@ addEventListener("popstate", () => {
 modal.close = () => softClose(modal);
 modal.oncancel = (e) => {
   e.preventDefault();
-  if (!busy) modal.close();
+  if (!busy && !askBeforeClose()) modal.close();
 };
 modal.onclose = () => {
   releaseBack();
@@ -583,8 +616,9 @@ modal.onclick = (e) => {
     e.clientX > r.right ||
     e.clientY < r.top ||
     e.clientY > r.bottom
-  )
-    modal.close();
+  ) {
+    if (!askBeforeClose()) modal.close();
+  }
 };
 const observer = new IntersectionObserver(
   (entries) => {
@@ -987,7 +1021,7 @@ function showPhoto(i) {
   popup(
     "",
     '<div class="stage"><div class="carousel" aria-label="사진 ' + imgs.length + '장">' +
-      imgs.map((_, i) => '<div class="slide"><img alt="' + esc(p.title) + (many ? " " + (i + 1) + "번째 사진" : "") + '"></div>').join("") +
+      imgs.map((_, i) => '<div class="slide"><img tabindex="0" role="button" aria-label="' + esc(p.title) + (many ? " " + (i + 1) + "번째 사진" : "") + ' 확대해서 보기" alt="' + esc(p.title) + (many ? " " + (i + 1) + "번째 사진" : "") + '"></div>').join("") +
       "</div>" +
       (many
         ? '<div class="slide-count" aria-live="polite">1 / ' + imgs.length + "</div>" +
@@ -1000,9 +1034,9 @@ function showPhoto(i) {
       loved(p) +
       '">' +
       icon("heart") +
-      '<span>좋아요</span></button><button id="sharePhoto" class="round" aria-label="이 사진 링크 공유" title="이 사진 링크 공유">' +
+      '<span>좋아요</span></button><button id="sharePhoto" class="round" aria-label="이 사진 링크 보내기" title="이 사진 링크 보내기">' +
       icon("link") +
-      '<span>보내기</span></button><button id="download" class="round" aria-label="원본 다운로드" title="원본 다운로드">' +
+      '<span>보내기</span></button><button id="download" class="round" aria-label="원본 사진 저장" title="원본 사진 저장">' +
       icon("download") +
       "<span>저장</span></button>" +
       (canManage(p)
@@ -1029,7 +1063,7 @@ function showPhoto(i) {
         : '<p class="byline">올린 사람 · ' +
           (p.uploaded_by ? esc(profileName(p.uploaded_by) ?? "알 수 없음") : '<span class="none">기록 없음</span>') +
           "</p>") +
-      '</div></div><section class="comments"><h3>댓글</h3><div class="comment-list" aria-live="polite">댓글을 불러오는 중이에요.</div>' + (canWrite() ? '<form class="comment-form"><span class="avatar" aria-hidden="true">' + esc(commentName().slice(0, 1)) + '</span><textarea name="body" maxlength="1000" required rows="1" aria-label="' + esc(commentName()) + ' 이름으로 댓글 달기" placeholder="댓글 달기…"></textarea><button class="primary" type="submit">게시</button><p class="comment-error" role="status"></p></form>' : '<p class="comment-locked">' + esc(lockedMessage()) + "</p>") + "</section>",
+      '</div></div><section class="comments"><h3>댓글</h3><div class="comment-list" aria-live="polite">댓글을 불러오는 중이에요.</div>' + (canWrite() ? '<form class="comment-form" data-draft><span class="avatar" aria-hidden="true">' + esc(commentName().slice(0, 1)) + '</span><textarea name="body" maxlength="1000" required rows="1" aria-label="' + esc(commentName()) + ' 이름으로 댓글 달기" placeholder="댓글 달기…"></textarea><button class="primary" type="submit">게시</button><p class="comment-error" role="status"></p></form>' : '<p class="comment-locked">' + esc(lockedMessage()) + "</p>") + "</section>",
   );
   bindLikes();
   const section = modal.querySelector(".comments");
@@ -1152,6 +1186,11 @@ function showPhoto(i) {
     const n = slides.indexOf(e.target);
     if (n < 0) return;
     openZoom(slides[n].src, original(n), slides[n].alt, slides[n]);
+  };
+  carousel.onkeydown = (e) => {
+    if ((e.key !== "Enter" && e.key !== " ") || !slides.includes(e.target)) return;
+    e.preventDefault();
+    e.target.click();
   };
   slideAt = () => current;
   show(0);
@@ -1494,7 +1533,7 @@ async function prepare(file) {
 function upload() {
   popup(
     "사진 올리기",
-    '<form><input type="file" hidden id="files" accept="image/jpeg,image/png,image/webp" multiple><button type="button" class="drop">' +
+    '<form data-draft><input type="file" hidden id="files" accept="image/jpeg,image/png,image/webp" multiple><button type="button" class="drop">' +
       icon("image-plus") +
       "사진 고르기<small>한 번에 20장까지 올릴 수 있어요</small></button>" +
       '<label>제목<input name="title" maxlength="80" placeholder="예) 제주에서 보낸 여름"></label>' +
@@ -1820,7 +1859,7 @@ function meAction(act, btn) {
 function editPhoto(p) {
   popup(
     "사진 정보 수정",
-    '<form><label>제목<input name="title" maxlength="80" required value="' +
+    '<form data-draft><label>제목<input name="title" maxlength="80" required value="' +
       esc(p.title) +
       '"></label>' +
       householdPicker(groupsOf(p)) +
@@ -2134,11 +2173,11 @@ function storageMeter(bytes) {
     '<div role="meter" aria-label="앨범 사용률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.min(100, percent).toFixed(2) + '" style="height:8px;margin:10px 0;border-radius:8px;background:rgba(100,80,56,.15);overflow:hidden">' +
     '<div style="height:100%;border-radius:inherit;background:' + color + ';width:' + Math.min(100, percent) + '%"></div></div>' +
     '<small>' + mb(bytes) + ' / 1 GB 사용 · ' + percent.toFixed(1) + '%</small>' +
-    '<small style="display:block;margin-top:6px;opacity:.8">원본과 미리보기 합계 기준이에요. 다른 프로젝트와 1 GB를 공유해 실제 남은 공간은 더 적을 수 있어요.</small></section>';
+    '<small style="display:block;margin-top:6px">원본과 미리보기 합계 기준이에요. 다른 프로젝트와 1 GB를 공유해 실제 남은 공간은 더 적을 수 있어요.</small></section>';
 }
 async function profileAdmin(flash = "") {
-  popup("프로필 관리 · 저장 공간", '<p class="hint">불러오는 중이에요…</p>');
-  modal.classList.add("wide");
+  const wasAt = modal.classList.contains("wide") ? modal.querySelector(".sheet-body")?.scrollTop || 0 : 0;
+  popup("프로필 관리 · 저장 공간", '<p class="hint">불러오는 중이에요…</p>', "wide");
   let data;
   try {
     data = await adminOverview();
@@ -2170,6 +2209,8 @@ async function profileAdmin(flash = "") {
     storageMeter(data.storage_bytes) +
     (flash ? '<div class="code-box">' + flash + "</div>" : "") +
     "<h3>승인 대기</h3><ul>" + pending + "</ul><h3>가족 프로필</h3>" + groups;
+  // 승인·비활성화 뒤 다시 그려도 보던 자리를 지켜요. 새로 알릴 내용이 있으면 맨 위를 보여 줍니다.
+  if (wasAt && !flash) modal.querySelector(".sheet-body").scrollTop = wasAt;
   modal.querySelector("#refreshStorage").onclick = () => profileAdmin();
   const act = async (btn, fn, message) => {
     if (btn.dataset.confirm !== "yes" && btn.dataset.risky) {
