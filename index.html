@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f1e9" />
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <meta name="referrer" content="no-referrer" />
     <meta
@@ -32,9 +33,9 @@
       crossorigin
       href="./PretendardVariable.woff2"
     />
-    <link rel="stylesheet" href="./style.css?v=f816b7f" />
-    <link rel="stylesheet" href="./mobile.css?v=c80f87b" />
-    <script type="module" src="./app.js?v=13d00b5"></script>
+    <link rel="stylesheet" href="./style.css?v=3c7e555" />
+    <link rel="stylesheet" href="./mobile.css?v=1eab847" />
+    <script type="module" src="./app.js?v=ef602ff"></script>
   </head>
   <body class="loading">
     <header>
@@ -91,7 +92,7 @@
           </button>
           <span class="line"></span>
           <div class="sort">
-            <button id="sort" aria-expanded="false">
+            <button id="sort" aria-haspopup="true" aria-expanded="false">
               <span>최신순</span><i data-icon="chevron-down"></i>
             </button>
             <div class="menu" id="options" hidden></div>
@@ -138,6 +139,6 @@
     <dialog id="modal"></dialog>
     <dialog id="zoom" aria-label="사진 크게 보기"></dialog>
     <dialog id="show" aria-label="슬라이드쇼"></dialog>
-    <div id="toast" role="status" hidden></div>
+    <div id="toast" role="status" popover="manual" hidden></div>
   </body>
 </html>

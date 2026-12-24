@@ -99,10 +99,18 @@ let photos = [],
   cleanup = () => {},
   busy = false;
 const notify = (message) => {
+  const toast = $("#toast");
+  const hide = () => {
+    if (toast.matches(":popover-open")) toast.hidePopover();
+    toast.hidden = true;
+  };
   clearTimeout(timer);
-  $("#toast").textContent = message;
-  $("#toast").hidden = false;
-  timer = setTimeout(() => ($("#toast").hidden = true), 2600);
+  if (toast.showPopover) hide();
+  toast.textContent = message;
+  toast.hidden = false;
+  // 사진 창이나 슬라이드쇼가 열려 있어도 그 위에 보이게 해요(지원하지 않는 옛 브라우저는 예전처럼).
+  toast.showPopover?.();
+  timer = setTimeout(toast.showPopover ? hide : () => (toast.hidden = true), Math.max(2600, message.length * 110));
 };
 document
   .querySelectorAll("[data-icon]")
@@ -340,7 +348,7 @@ function slideshow(first) {
     '<p class="show-caption"></p>' +
     '<div class="show-bar"><div class="show-progress"></div></div>' +
     '<div class="show-controls">' +
-    '<button type="button" class="round show-close" data-s="close" aria-label="슬라이드쇼 끝내기">' + icon("x") + "</button>" +
+    '<button type="button" class="round show-close" data-s="close" aria-label="슬라이드쇼 닫기">' + icon("x") + "<span>닫기</span></button>" +
     '<button type="button" class="round show-prev" data-s="prev" aria-label="이전 사진">' + icon("chevron-left") + "</button>" +
     '<button type="button" class="round show-toggle" data-s="toggle" aria-label="잠시 멈춤">' + icon("pause") + "</button>" +
     '<button type="button" class="round show-next" data-s="next" aria-label="다음 사진">' + icon("chevron-right") + "</button>" +
@@ -571,7 +579,11 @@ function releaseBack() {
   });
 }
 // 새로고침으로 떠나는 중이면 되돌리기를 하지 않아요(새로고침이 끊기지 않게).
-addEventListener("beforeunload", () => clearTimeout(releaseTimer));
+addEventListener("beforeunload", (e) => {
+  clearTimeout(releaseTimer);
+  // 사진을 올리거나 저장하는 중에는 실수로 페이지를 떠나지 않게 브라우저가 한 번 물어봐요.
+  if (busy) e.preventDefault();
+});
 addEventListener("popstate", () => {
   if (backPending) {
     backPending = false;
@@ -824,7 +836,7 @@ function paintTabs() {
     if (b.dataset.tab === tab) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
-  $("#tabTitle").textContent = { photos: "", liked: "좋아요", search: "찾기" }[tab];
+  $("#tabTitle").textContent = { photos: "가족 사진", liked: "좋아요", search: "찾기" }[tab];
   $("#listTitle").textContent = tab === "photos" ? (category ? categories[category] : "최근 올린 사진") : shown.length + "장";
   $("#families").innerHTML = photoGroupOrder
     .map((n) => '<button data-family="' + n + '" aria-pressed="' + (filters.household === String(n)) + '">' + households[n - 1] + "</button>")
@@ -1164,7 +1176,7 @@ function showPhoto(i) {
   slideTo = (n) => {
     if (n < 0 || n >= imgs.length) return false;
     target = n;
-    carousel.scrollTo({ left: n * carousel.clientWidth, behavior: "smooth" });
+    carousel.scrollTo({ left: n * carousel.clientWidth, behavior: calm() ? "auto" : "smooth" });
     show(n);
     return true;
   };
@@ -1199,7 +1211,7 @@ function showPhoto(i) {
     const n = current;
     const href = await original(n);
     if (!href) {
-      $("#download").textContent = "오류";
+      notify("원본을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요");
       return;
     }
     const a = document.createElement("a");
@@ -1536,7 +1548,7 @@ function upload() {
     '<form data-draft><input type="file" hidden id="files" accept="image/jpeg,image/png,image/webp" multiple><button type="button" class="drop">' +
       icon("image-plus") +
       "사진 고르기<small>한 번에 20장까지 올릴 수 있어요</small></button>" +
-      '<label>제목<input name="title" maxlength="80" placeholder="예) 제주에서 보낸 여름"></label>' +
+      '<label>제목<input name="title" autocomplete="off" maxlength="80" placeholder="예) 제주에서 보낸 여름"></label>' +
       householdPicker([me.profile?.household || Number(filters.household)].filter(Boolean)) +
       '<div class="row"><label>분류<select name="category">' +
       categories
@@ -1553,8 +1565,8 @@ function upload() {
         )
         .join("") +
       "</select></label>" +
-      '<label>촬영일<input name="taken" placeholder="예) 2025" maxlength="10" inputmode="text"></label></div>' +
-      '<label>장소<input name="place" placeholder="어디에서 찍었나요?" maxlength="80"></label>' +
+      '<label>촬영일<input name="taken" autocomplete="off" placeholder="예) 2025" maxlength="10" inputmode="text"></label></div>' +
+      '<label>장소<input name="place" autocomplete="off" placeholder="어디에서 찍었나요?" maxlength="80"></label>' +
       (demo
         ? "<small>미리보기에서는 이 브라우저에만 저장됩니다.</small>"
         : "<small>원본과 촬영 정보가 초대받은 가족에게 공유됩니다.</small>") +
@@ -1609,6 +1621,7 @@ function upload() {
     const date = data.taken.trim();
     if (!files.length) {
       error.textContent = "먼저 사진을 선택해 주세요.";
+      modal.querySelector(".drop").focus();
       return;
     }
     if (!groups.length) {
@@ -1618,6 +1631,7 @@ function upload() {
     if (!validDate(date)) {
       error.textContent =
         "촬영일을 연도 또는 2025-05-08 형식으로 입력해 주세요.";
+      modal.querySelector("[name=taken]").focus();
       return;
     }
     error.textContent = "";
@@ -1859,7 +1873,7 @@ function meAction(act, btn) {
 function editPhoto(p) {
   popup(
     "사진 정보 수정",
-    '<form data-draft><label>제목<input name="title" maxlength="80" required value="' +
+    '<form data-draft><label>제목<input name="title" autocomplete="off" maxlength="80" required value="' +
       esc(p.title) +
       '"></label>' +
       householdPicker(groupsOf(p)) +
@@ -1878,10 +1892,10 @@ function editPhoto(p) {
         )
         .join("") +
       "</select></label>" +
-      '<label>촬영일<input name="taken" placeholder="예) 2025" maxlength="10" value="' +
+      '<label>촬영일<input name="taken" autocomplete="off" placeholder="예) 2025" maxlength="10" value="' +
       esc(p.taken) +
       '"></label></div>' +
-      '<label>장소<input name="place" maxlength="80" value="' +
+      '<label>장소<input name="place" autocomplete="off" maxlength="80" value="' +
       esc(p.place) +
       '"></label>' +
       '<div class="error" role="alert"></div><div class="row actions-row"><button type="button" class="secondary" id="back">취소</button><button class="primary">저장</button></div></form>',
@@ -1903,9 +1917,11 @@ function editPhoto(p) {
       place: data.place.trim(),
     };
     if (!fields.title) return (error.textContent = "제목을 입력해 주세요.");
-    if (!validDate(fields.taken))
-      return (error.textContent =
-        "촬영일을 연도 또는 2025-05-08 형식으로 입력해 주세요.");
+    if (!validDate(fields.taken)) {
+      error.textContent = "촬영일을 연도 또는 2025-05-08 형식으로 입력해 주세요.";
+      form.elements.taken.focus();
+      return;
+    }
     busy = true;
     const controls = form.querySelectorAll("button,input,select");
     controls.forEach((el) => (el.disabled = true));
@@ -2077,7 +2093,7 @@ function duplicate(panel, error, index) {
   const target = panel.querySelector('.person[data-i="' + index + '"]');
   if (!target) return;
   target.classList.add("highlight");
-  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  target.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
 }
 function confirmPerson(state, person, keep) {
   const first = state.mode === "first";
@@ -2335,7 +2351,7 @@ function attach() {
   };
   window.onresize = () => {
     if (cols !== Number(getComputedStyle(board).getPropertyValue("--cols")))
-      masonry();
+      render();
   };
 }
 async function load() {

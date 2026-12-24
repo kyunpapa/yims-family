@@ -165,15 +165,15 @@ input::placeholder {
   min-height: 46px;
   font-weight: 680;
 }
-.primary:hover {
+@media (hover: hover) { .primary:hover {
   background: #194a3f;
-}
-#invite:hover,
-.tools button:hover,
-.tools [aria-pressed="true"],
-#filters.on {
+} }
+.tools [aria-pressed="true"], #filters.on {
   color: var(--accent);
 }
+@media (hover: hover) { #invite:hover, .tools button:hover {
+  color: var(--accent);
+} }
 .toolbar {
   margin: 29px 0 25px;
   gap: 14px;
@@ -191,10 +191,9 @@ nav button,
   padding: 0 17px 0 14px;
   gap: 7px;
 }
-nav button:hover,
-.secondary:hover {
+@media (hover: hover) { nav button:hover, .secondary:hover {
   background: #e8f0eb;
-}
+} }
 nav button[aria-pressed="true"] {
   color: white;
   background: #204a40;
@@ -245,7 +244,7 @@ nav button[aria-pressed="true"] {
   font-size: 14px;
 }
 .menu button[aria-pressed="true"] {
-  background: #eaf3ee;
+  background: #f0e6d9;
 }
 #board {
   display: grid;
@@ -271,9 +270,9 @@ nav button[aria-pressed="true"] {
   transition: transform 0.4s;
 }
 @media (hover: hover) {
-  .view:hover img {
+@media (hover: hover) { .view:hover img {
     transform: scale(1.035);
-  }
+  } }
 }
 .caption {
   font-size: 16px;
@@ -330,9 +329,9 @@ nav button[aria-pressed="true"] {
   stroke: white;
   stroke-width: 1.5;
 }
-.love:hover {
+@media (hover: hover) { .love:hover {
   background: #0002;
-}
+} }
 #favorites[aria-pressed="true"] .icon,
 .like-detail[aria-pressed="true"] .icon {
   fill: var(--accent);
@@ -415,10 +414,9 @@ h3 {
   flex: none;
   background: #f2eee8;
 }
-.close:hover,
-.round:hover {
+@media (hover: hover) { .close:hover, .round:hover {
   background: #e9e1d9;
-}
+} }
 .row {
   gap: 12px;
 }
@@ -535,9 +533,9 @@ dialog.viewer {
   color: white;
   background: #0005;
 }
-.stage button:hover {
+@media (hover: hover) { .stage button:hover {
   background: #0009;
-}
+} }
 .stage .close {
   right: 14px;
   top: 14px;
@@ -849,9 +847,9 @@ header { background: #f8f5ee; }
 #home img { display: none; }
 .search { background: #eee8de; border: 1px solid #ded4c6; border-radius: 2px; }
 .primary { background: #725240; color: #fffdf8; border-radius: 2px; }
-.primary:hover { background: #513b30; }
+@media (hover: hover) { .primary:hover { background: #513b30; } }
 nav button, .secondary { background: transparent; border-color: #d4c8b8; border-radius: 2px; }
-nav button:hover, .secondary:hover { background: #ebe2d5; }
+@media (hover: hover) { nav button:hover, .secondary:hover { background: #ebe2d5; } }
 nav button[aria-pressed="true"] { background: #725240; border-color: #725240; }
 .toolbar { border-color: #d4c8b8; }
 .view { border-radius: 2px; background: #e6ddd0; }
@@ -861,7 +859,7 @@ nav button[aria-pressed="true"] { background: #725240; border-color: #725240; }
 dialog { background: #fbf8f1; border: 1px solid #d4c8b8; border-radius: 3px; }
 .stage { background: #302820; }
 .close, .round { background: #eee7dc; }
-.close:hover, .round:hover { background: #dfd3c3; }
+@media (hover: hover) { .close:hover, .round:hover { background: #dfd3c3; } }
 .drop { background: #f4ede3; border-color: #c8b6a2; color: #725240; border-radius: 2px; }
 form input, form textarea, select, .share { border-color: #d7cabc; border-radius: 2px; background: #fffdf9; }
 .comment-form input, .comment-form textarea { border-radius: 2px; }
@@ -895,18 +893,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* 관리자 모드 */
 #admin { display: flex; align-items: center; gap: 6px; color: #8a4b2d; font-weight: 650; }
 #admin[hidden] { display: none; }
-#admin:hover { color: #6b3820; }
+@media (hover: hover) { #admin:hover { color: #6b3820; } }
 .round.admin-tool { color: #725240; }
 .round.danger, .comment-delete { color: #b03629; }
-.round.danger:hover { background: #f3dcd6; }
+@media (hover: hover) { .round.danger:hover { background: #f3dcd6; } }
 .primary.danger { background: #a8382b; }
-.primary.danger:hover { background: #862a20; }
+@media (hover: hover) { .primary.danger:hover { background: #862a20; } }
 .actions-row { margin-top: 10px; align-items: stretch; }
 .actions-row > * { margin-top: 0 !important; height: 46px; justify-content: center; }
 dialog .hint { font-size: 14px; color: var(--muted); margin-bottom: 16px; }
 dialog p b { font-weight: 700; }
 .comment-delete { float: right; font-size: 12.5px; padding: 2px 8px; border-radius: 2px; }
-.comment-delete:hover { background: #f3dcd6; }
+@media (hover: hover) { .comment-delete:hover { background: #f3dcd6; } }
 @media (max-width: 760px) { #admin span { display: none; } }
 #adminEntry { margin-top: 8px; }
 
@@ -918,7 +916,7 @@ dialog p b { font-weight: 700; }
 .choice { display: grid; gap: 4px; text-align: left; padding: 18px 20px; min-height: 64px; border: 1px solid #cfc2b2; background: #fffcf7; border-radius: 2px; font-size: 18px; }
 .choice small { font-size: 14px; color: var(--muted); }
 .households .choice { text-align: center; font-size: 19px; }
-.choice:hover, .person:hover { background: #f4ede3; border-color: #a98c74; }
+@media (hover: hover) { .choice:hover, .person:hover { background: #f4ede3; border-color: #a98c74; } }
 .roster { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; max-height: 46dvh; overflow: auto; }
 .person { width: 100%; display: grid; gap: 3px; text-align: left; padding: 14px 16px; border: 1px solid #d7cabc; background: #fffcf7; border-radius: 2px; font-size: 18px; }
 .person small { font-size: 12.5px; color: var(--muted); font-weight: 450; }
@@ -962,7 +960,7 @@ dialog.wide ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6p
 .admin-row .row > * { flex: none; }
 dialog .small, .admin-row .small { min-height: 36px; height: 36px; padding: 0 12px; font-size: 13.5px; margin: 0; width: auto; }
 .admin-empty { color: var(--muted); font-size: 14px; }
-.code-box { display: grid; gap: 6px; padding: 14px 16px; background: #edf5f1; border: 1px solid #abc4b9; margin-bottom: 4px; }
+.code-box { display: grid; gap: 6px; padding: 14px 16px; background: #f6eee2; border: 1px solid #d9cfc0; margin-bottom: 4px; }
 .code-box b { font-size: 30px; letter-spacing: .14em; color: #1f4d40; }
 .code-box span { font-size: 13.5px; color: #2f5c4f; }
 @media (max-width: 760px) {
@@ -1105,7 +1103,7 @@ button.like-total { cursor: pointer; }
   background: #fff8;
 }
 .stage .dots button[aria-current="true"] { background: #fff; transform: scale(1.25); }
-.stage .dots button:hover { background: #fffc; }
+@media (hover: hover) { .stage .dots button:hover { background: #fffc; } }
 /* 리스트 카드: 여러 장 표시 */
 .multi {
   position: absolute;
@@ -1145,7 +1143,7 @@ button.like-total { cursor: pointer; }
   font-weight: 650;
   color: var(--ink);
 }
-#me:hover { border-color: #b9a58f; }
+@media (hover: hover) { #me:hover { border-color: #b9a58f; } }
 #me[aria-expanded="true"] { border-color: var(--accent); }
 #me .icon { width: 15px; height: 15px; color: var(--muted); }
 .me-name { max-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1203,8 +1201,8 @@ button.like-total { cursor: pointer; }
   color: var(--ink);
 }
 #meMenu button .icon { width: 19px; height: 19px; color: var(--muted); }
-#meMenu button:hover,
 #meMenu button:focus-visible { background: #f4ede3; outline: none; }
+@media (hover: hover) { #meMenu button:hover { background: #f4ede3; outline: none; } }
 #meMenu .danger,
 #meMenu .danger .icon { color: #b03629; }
 #meMenu .danger[data-confirm="yes"] { background: #fbe9e5; font-weight: 650; }
@@ -1267,7 +1265,7 @@ nav button { height: 44px; }
 .stage .dots button::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff8; }
 .stage .dots button[aria-current="true"] { background: none; transform: none; }
 .stage .dots button[aria-current="true"]::before { background: #fff; transform: scale(1.3); }
-.stage .dots button:hover { background: none; }
+@media (hover: hover) { .stage .dots button:hover { background: none; } }
 @media (max-width: 760px) {
   .caption { font-size: 16px; }
   .meta { font-size: 14px; }
@@ -1291,7 +1289,7 @@ nav button { height: 44px; }
 #zoom img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; transform-origin: center; will-change: transform; -webkit-user-drag: none; pointer-events: none; }
 #zoom.zoomed { cursor: grab; }
 #zoom .zoom-close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); right: 14px; z-index: 1; background: #ffffff26; color: #fff; }
-#zoom .zoom-close:hover { background: #ffffff40; }
+@media (hover: hover) { #zoom .zoom-close:hover { background: #ffffff40; } }
 #zoom .zoom-hint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); transform: translateX(-50%); margin: 0; padding: 8px 14px; border-radius: 999px; background: #0009; color: #fff; font-size: 14px; white-space: nowrap; transition: opacity .6s; pointer-events: none; }
 #zoom .zoom-hint.fade { opacity: 0; }
 
@@ -1341,7 +1339,7 @@ nav button { height: 44px; }
 .show-progress { height: 100%; background: #ffffffb3; transform: scaleX(0); transform-origin: left; }
 .show-controls button { position: absolute; z-index: 1; background: #ffffff26; color: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
 #show.controls .show-controls button, #show.paused .show-controls button { opacity: 1; pointer-events: auto; }
-.show-controls button:hover { background: #ffffff40; }
+@media (hover: hover) { .show-controls button:hover { background: #ffffff40; } }
 .show-close { top: calc(env(safe-area-inset-top, 0px) + 14px); right: 14px; }
 .show-prev, .show-next, .show-toggle { top: 50%; margin-top: -32px; width: 64px !important; height: 64px !important; }
 .show-prev { left: 16px; }

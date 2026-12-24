@@ -1,7 +1,25 @@
 /* 모바일 화면 개편. 컴퓨터 화면(761px 이상)은 지금 모습을 그대로 둡니다. */
-#dock, #today, #familyPick, #listHead, #tabTitle, #filters span,
+#dock, #today, #familyPick, #listHead, #filters span, .show-close span,
 .pager span, .close span, .details.insta .actions span { display: none; }
 .pager, .sheet-body { display: contents; }
+
+/* 브라우저 기본색 대신 사진첩 색으로 */
+:root { color-scheme: light; accent-color: #725240; caret-color: #725240; -webkit-tap-highlight-color: #7252401f; }
+::selection { background: #e6cfb5; color: #26211c; }
+button, a, label, summary { touch-action: manipulation; }
+/* 한국어가 단어 중간에서 끊기지 않게, 마지막 줄에 한 글자만 남지 않게 */
+h1, h2, h3, p, small, label { word-break: keep-all; overflow-wrap: break-word; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+.slide-count, .show-caption, #summary, #listTitle, .like-total { font-variant-numeric: tabular-nums; }
+/* 화면 읽기 기능에만 들리는 제목 */
+#tabTitle { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* 안내 문구: 열린 창 위에도 보여요 */
+#toast { inset: auto auto 25px 50%; margin: 0; border: 0; text-align: center; text-wrap: balance; word-break: keep-all; pointer-events: none; animation: toast-in .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+.like-detail[aria-pressed="true"] .icon { fill: #c5352b; color: #c5352b; }
+#show .show-caption { color: #fff; }
+dialog .row > label { align-self: start; }
 dialog:focus { outline: none; }
 .slide img:focus-visible { outline: 3px solid #fff; outline-offset: -3px; box-shadow: inset 0 0 0 6px #6b4a38; }
 /* 닫기 전에 한 번 물어보는 칸 */
@@ -69,7 +87,7 @@ dialog:focus { outline: none; }
   .head { flex-wrap: nowrap; padding: 4px 0 14px; min-height: 62px; }
   .head #home { font-size: min(1.6rem, 7.4vw); line-height: 1.3; min-height: 44px; min-width: 0; }
   #tabTitle { font-size: 1.75rem; line-height: 1.25; font-weight: 700; letter-spacing: -.03em; margin: 0; }
-  body:not([data-tab="photos"]) #tabTitle { display: block; }
+  body:is([data-tab="liked"], [data-tab="search"]) #tabTitle { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   body:is([data-tab="liked"], [data-tab="search"]) #home { display: none; }
   .head #upload { display: none; }
   .head #me { flex: none; height: 48px; min-height: 48px; padding: 0 12px 0 17px; gap: 5px; border: 1px solid var(--hair); background: #fffdf9; font-size: 1rem; font-weight: 650; }
@@ -91,6 +109,12 @@ dialog:focus { outline: none; }
   .today-text small { color: #fff; font-size: .94rem; font-weight: 500; order: -1; }
 
   /* 분류 */
+  [data-tab="liked"] .head { padding-bottom: 0; }
+  .show-close { width: auto; height: 46px; padding: 0 16px 0 12px; gap: 5px; border-radius: 23px; font-size: 1rem; }
+  .show-close span { display: inline; }
+  .details.insta .admin-tool:not(.danger) { color: var(--ink); }
+  .me-head { margin: 0 6px 5px; padding: 10px 6px 12px; }
+  [data-tab="liked"] #listHead { margin-top: 0; }
   .toolbar { margin: 0; padding: 0; border: 0; display: block; }
   .tools { display: none; }
   #categories { gap: 8px; }
@@ -265,7 +289,8 @@ dialog:focus { outline: none; }
   html:not(.big) .slide-count { top: calc(env(safe-area-inset-top, 0px) + 17px); }
   html:not(.big) .details.insta .row.actions > .round { height: 54px; border-radius: 15px; }
   html:not(.big) .details.insta .info h2 { font-size: 1.35rem; }
-  html:not(.big) form input, html:not(.big) select, html:not(.big) .share { min-height: 48px; }
+  html:not(.big) form input:not([type="checkbox"]), html:not(.big) select { min-height: 48px; height: 48px; }
+  html:not(.big) .share { min-height: 48px; }
   html:not(.big) .chip span { height: 40px; padding: 0 14px; }
   html:not(.big) dialog .primary, html:not(.big) dialog .secondary { min-height: 48px; }
   html:not(.big) .drop { min-height: 108px; }
